@@ -23,7 +23,7 @@
       nextStep: "Следующий шаг", stepExam: "Сегодня экзамен", stepExamSub: "Внесите баллы — бот сам переведёт сдавших",
       stepReport: "Заполните недельный отчёт", stepReportSub: "Осталось {n} {w}", stepFill: "Заполнить",
       stepCards: "Отправьте карточки родителям", stepCardsSub: "Готово {n} {w} — перешлите родителям", stepSend: "Открыть",
-      stepDone: "Неделя закрыта!", stepDoneSub: "Все отчёты заполнены и карточки можно отправлять. Отдохните 🎉",
+      stepDone: "Неделя закрыта!", stepDoneSub: "Все отчёты заполнены, карточки можно отправлять.",
       stepEmpty: "В группе пока нет учеников", stepEmptySub: "Попросите владельца добавить учеников",
       actions: "Действия", attention: "Нужно внимание", all: "Все",
       st1: "ученик", st2: "ученика", st5: "учеников", cardsW1: "карточка", cardsW2: "карточки", cardsW5: "карточек",
@@ -73,7 +73,7 @@
       nextStep: "Keyingi qadam", stepExam: "Bugun imtihon", stepExamSub: "Ballarni kiriting — bot oʻtganlarni oʻzi oʻtkazadi",
       stepReport: "Haftalik hisobotni toʻldiring", stepReportSub: "{n} ta {w} qoldi", stepFill: "Toʻldirish",
       stepCards: "Ota-onalarga kartalarni yuboring", stepCardsSub: "{n} ta {w} tayyor", stepSend: "Ochish",
-      stepDone: "Hafta yopildi!", stepDoneSub: "Barcha hisobotlar toʻldirildi, kartalarni yuborish mumkin 🎉",
+      stepDone: "Hafta yopildi!", stepDoneSub: "Barcha hisobotlar toʻldirildi, kartalarni yuborish mumkin.",
       stepEmpty: "Guruhda hali oʻquvchi yoʻq", stepEmptySub: "Markaz egasidan oʻquvchilarni qoʻshishni soʻrang",
       actions: "Amallar", attention: "Eʼtibor kerak", all: "Hammasi",
       st1: "oʻquvchi", st2: "oʻquvchi", st5: "oʻquvchi", cardsW1: "karta", cardsW2: "karta", cardsW5: "karta",
@@ -127,27 +127,27 @@
     v: 2, f: "hub", gid: 1, g: "10-А", sj: "Английский", sc: "en", lang: "ru", today: SB.localDate(),
     hdr: "Курс A1 · неделя 6 из 8 · экзамен через 3 недели", wkn: 6, wkt: 8,
     exd: SB.iso(SB.addDays(new Date(), 17)), sst: SB.iso(SB.addDays(new Date(), -40)),
-    st: [[11, "Азиз К.", "uz", 6, 1, "-4456678"], [12, "Мадина Ю.", "ru", 6, 1, "77788899"],
-         [13, "Жасур А.", "uz", 6, 0, "6654433-"], [14, "Камила Р.", "ru", 5, 1, "--556667"],
-         [15, "Отабек С.", "uz", 6, 1, "5556565-"], [16, "Севара О.", "ru", 7, 1, "88889999"],
-         [17, "Тимур Н.", "ru", 6, 1, "4444555-"]],
+    st: [[11, "Азиз К.", "uz", 6, 1, "-4456678", 1], [12, "Мадина Ю.", "ru", 6, 1, "77788899", 1],
+         [13, "Жасур А.", "uz", 6, 0, "6654433-", 0], [14, "Камила Р.", "ru", 5, 1, "--556667", 0],
+         [15, "Отабек С.", "uz", 6, 1, "5556565-", 1], [16, "Севара О.", "ru", 7, 1, "88889999", 0],
+         [17, "Тимур Н.", "ru", 6, 1, "4444555-", 0]],
+    hw: [[21, "Unit 5: упражнения 3 и 4 на стр. 52, выучить 10 слов из рамки.", SB.iso(SB.addDays(new Date(), 2)), "en/a1/1", 2,
+          SB.iso(SB.addDays(new Date(), -1))],
+         [20, "Написать 5 предложений о своём дне (Present Simple).", SB.iso(SB.addDays(new Date(), -1)), "", 4,
+          SB.iso(SB.addDays(new Date(), -5))]],
+    sa: 1, stc: "a1", days: "1,3,5",
     att: null,
     wk: {
       wk: demoMonday(0),
       q: [[1, "Домашнее задание", "не сделано", "частично", "сделано с ошибками", "сделано хорошо", 0],
-          [2, "Работа на уроке", "пассивен", "отвечает, когда спросят", "активно участвует", "помогает другим", 0],
           [3, "Новые слова", "не выучены", "выучена часть", "выучено большинство", "выучены все", 0],
           [4, "Грамматика темы", "не понял", "понимает с подсказкой", "применяет с ошибками", "применяет уверенно", 0],
-          [5, "Говорение", "молчит", "отдельные слова", "простые фразы", "свободно для своего уровня", 0],
-          [8, "Аудирование", "не понимает на слух", "понимает отдельные слова", "понимает основное", "понимает почти всё", 1],
-          [9, "Чтение", "не читает", "читает с трудом", "читает с ошибками", "читает бегло и понимает", 1],
-          [10, "Письмо", "не пишет", "много ошибок", "небольшие ошибки", "пишет грамотно", 1],
-          [7, "Дисциплина", "мешал", "отвлекался", "нормально", "образцово", 0]],
+          [5, "Говорение", "молчит", "отдельные слова", "простые фразы", "свободно для своего уровня", 1]],
       ph: [["Молодец!", "Barakalla!"], ["Старается на уроке.", "Darsda harakat qiladi."],
            ["Нужно повторять слова.", "Soʻzlarni takrorlash kerak."], ["Больше читать дома.", "Uyda koʻproq oʻqish kerak."]],
-      a: { "11": { "0": "322123xx3", "1": "21101xxx2" }, "12": { "0": "333232333", "1": "333222322" },
-           "14": { "0": "22212x2x2", "1": "2221xxxx2" }, "16": { "0": "333333333" },
-           "13": { "1": "21101xxx2" }, "15": { "1": "2222xxxx2" } },
+      a: { "11": { "0": "3212", "1": "2110" }, "12": { "0": "3332", "1": "3322" },
+           "14": { "0": "222x", "1": "221x" }, "16": { "0": "3333" },
+           "13": { "1": "2110" }, "15": { "1": "222x" } },
       c: {}, sr: { "0": [12] },
       gl: [[1, "Делать домашнее задание вовремя"], [2, "Быть активнее на уроке"], [4, "Учить по 10 новых слов в день"],
            [5, "Читать по 15 минут в день"], [7, "Повторить грамматику темы"], [8, "Больше говорить на уроке"]],
@@ -518,7 +518,7 @@
     grid.appendChild(quick("report", t("weekly"), done + "/" + total, "orange", function () { openForm("weekly"); }));
     if (hub.ex) {
       grid.appendChild(quick("cap", hub.ex.mode === "score" ? t("exam") : t("decision"),
-                             hub.ex.nx ? "➜ " + hub.ex.nx : hub.ex.sn, "blue", function () { openForm("exam"); }));
+                             hub.ex.nx ? "→ " + hub.ex.nx : hub.ex.sn, "blue", function () { openForm("exam"); }));
     }
     grid.appendChild(quick("book", t("topic"), hub.tp && hub.tp.cur ? hub.tp.cur : t("noTopic"), "green",
                            function () { openForm("topic"); }));
@@ -542,6 +542,7 @@
                              function () { openForm("attendance"); }));
     }
     box.appendChild(grid);
+    homeworkSection(box);
 
     // ---- внимание: первые подсказки
     if (hintsBad.length) {
@@ -634,6 +635,7 @@
     var head = el("div", "tabhead");
     head.appendChild(el("h1", "", t("tabStudents")));
     head.appendChild(el("span", "group-chip", hub.g + " · " + hub.st.length));
+    if (v3()) head.appendChild(smallBtn("plus", t("stAdd"), addStudentSheet));
     box.appendChild(head);
 
     var seg = el("div", "filters");
@@ -826,6 +828,7 @@
       st.appendChild(mv);
       box.appendChild(st);
     }
+    studentAdmin(box, sid);
     stagger(box);
   }
 
@@ -1931,7 +1934,7 @@
       intro.appendChild(el("span", "grow", t("cardsText")));
       box.appendChild(intro);
       if (ready.length > 1) {
-        var all = el("button", "link", "☑ " + t("selectAll"));
+        var all = el("button", "link", t("selectAll"));
         all.type = "button";
         all.addEventListener("click", function () { ready.forEach(function (id) { chosen[id] = true; }); draw(); });
         var h = el("div", "h2row");
@@ -1966,6 +1969,316 @@
     };
     nav = draw;
     draw();
+  }
+
+  // ================================================================ версия 3: домашние задания и ученики группы
+
+  SB.addTexts({
+    ru: {
+      hwTitle: "Домашнее задание", hwGive: "Задать", hwAll: "Все задания", hwNone: "Открытых заданий нет.",
+      hwDoneN: "сделали {d} из {n}", hwDue: "до {d}", hwNoDue: "без срока", hwLate: "срок прошёл",
+      hwText: "Что сделать", hwTextPh: "Например: Unit 5, упражнения 3–4, выучить слова из рамки",
+      hwWhen: "Срок", hwNextLesson: "к следующему уроку", hwIn2: "через 2 дня", hwWeek: "через неделю", hwNoDate: "без срока",
+      hwQuiz: "Тест в кабинете ученика", hwQuizNone: "без теста", hwSend: "Задать группе",
+      hwClose: "Закрыть", hwCloseAsk: "Закрыть задание? Ученики перестанут его видеть.",
+      hwNote: "Ученики, подключённые к боту, получат сообщение. Отметки «сделано» ставят сами ученики в кабинете.",
+      hwLinked: "Подключено к боту: {k} из {n}", stAdd: "Добавить", stAddTitle: "Новый ученик",
+      stName: "Имя и фамилия", stNamePh: "Например: Азиз Каримов", stLang: "Язык карточки родителям",
+      stConsent: "Родитель согласен на карточки", stInvite: "Сразу прислать приглашение в кабинет",
+      stSaveAdd: "Добавить в группу", stManage: "Ученик", stCabinet: "Кабинет ученика",
+      stLinked: "подключён к боту", stNotLinked: "не подключён", stInviteBtn: "Приглашение в кабинет",
+      stEdit: "Изменить данные", stRemove: "Убрать из группы",
+      stRemoveAsk: "Убрать {n} из группы? История отчётов сохранится. Если ученик ушёл из центра, руководитель отправит его в архив.",
+      stEditTitle: "Данные ученика", stFullName: "Имя и фамилия полностью", stFullNamePh: "Оставьте пустым, если имя верное",
+      stSaveEdit: "Сохранить", stNameBad: "Нужно имя и фамилия: от 3 до 60 знаков, без цифр.",
+      stInviteNote: "Бот пришлёт ссылку в чат — перешлите её ученику. Ссылка одноразовая, действует 14 дней.",
+      stAppOff: "Кабинет ученика выключен руководителем."
+    },
+    uz: {
+      hwTitle: "Uy vazifasi", hwGive: "Berish", hwAll: "Barcha vazifalar", hwNone: "Ochiq vazifalar yoʻq.",
+      hwDoneN: "{n} tadan {d} tasi bajardi", hwDue: "{d} gacha", hwNoDue: "muddatsiz", hwLate: "muddati oʻtdi",
+      hwText: "Nima qilish kerak", hwTextPh: "Masalan: Unit 5, 3–4-mashqlar, ramkadagi soʻzlarni yodlash",
+      hwWhen: "Muddat", hwNextLesson: "keyingi darsgacha", hwIn2: "2 kundan keyin", hwWeek: "bir haftadan keyin", hwNoDate: "muddatsiz",
+      hwQuiz: "Oʻquvchi kabinetidagi test", hwQuizNone: "testsiz", hwSend: "Guruhga berish",
+      hwClose: "Yopish", hwCloseAsk: "Vazifani yopasizmi? Oʻquvchilar uni boshqa koʻrmaydi.",
+      hwNote: "Botga ulangan oʻquvchilar xabar oladi. «Bajarildi» belgisini oʻquvchilarning oʻzlari kabinetda qoʻyadi.",
+      hwLinked: "Botga ulangan: {n} tadan {k}", stAdd: "Qoʻshish", stAddTitle: "Yangi oʻquvchi",
+      stName: "Ism va familiya", stNamePh: "Masalan: Aziz Karimov", stLang: "Ota-onaga karta tili",
+      stConsent: "Ota-ona kartalarga rozi", stInvite: "Kabinetga taklifni darhol yuborish",
+      stSaveAdd: "Guruhga qoʻshish", stManage: "Oʻquvchi", stCabinet: "Oʻquvchi kabineti",
+      stLinked: "botga ulangan", stNotLinked: "ulanmagan", stInviteBtn: "Kabinetga taklif",
+      stEdit: "Maʼlumotlarni oʻzgartirish", stRemove: "Guruhdan chiqarish",
+      stRemoveAsk: "{n} guruhdan chiqarilsinmi? Hisobotlar tarixi saqlanadi. Oʻquvchi markazdan ketgan boʻlsa, rahbar uni arxivga oʻtkazadi.",
+      stEditTitle: "Oʻquvchi maʼlumotlari", stFullName: "Toʻliq ism va familiya", stFullNamePh: "Ism toʻgʻri boʻlsa, boʻsh qoldiring",
+      stSaveEdit: "Saqlash", stNameBad: "Ism va familiya kerak: 3 dan 60 belgigacha, raqamsiz.",
+      stInviteNote: "Bot havolani chatga yuboradi — uni oʻquvchiga yuboring. Havola bir martalik, 14 kun amal qiladi.",
+      stAppOff: "Oʻquvchi kabineti rahbar tomonidan oʻchirilgan."
+    }
+  });
+
+  function v3() { return hub.hw !== undefined; }          // бот версии 3 (иначе — старые кнопки)
+  function hwDone(h) { return h[4] || 0; }
+  function dmShort(iso) { var p = iso.split("-"); return p[2] + "." + p[1]; }
+
+  function hwDueChip(h) {
+    if (!h[2]) return el("span", "due", t("hwNoDue"));
+    var d = daysTo(h[2]);
+    return el("span", "due" + (d < 0 ? " late" : d <= 1 ? " soon" : ""), d < 0 ? t("hwLate") : t("hwDue", { d: dmShort(h[2]) }));
+  }
+
+  function hwRow(h, withClose) {
+    var row = el("div", "hw-row");
+    var top = el("div", "task-top");
+    top.appendChild(hwDueChip(h));
+    top.appendChild(el("span", "hw-done", t("hwDoneN", { d: hwDone(h), n: hub.st.length })));
+    row.appendChild(top);
+    row.appendChild(el("p", "task-text" + (withClose ? "" : " clamp"), h[1]));
+    var bar = el("div", "hw-bar");
+    var f = el("i");
+    bar.appendChild(f);
+    row.appendChild(bar);
+    setTimeout(function () { f.style.width = (hub.st.length ? 100 * hwDone(h) / hub.st.length : 0) + "%"; }, 120);
+    if (withClose) {
+      var acts = el("div", "hw-acts");
+      if (h[3]) acts.appendChild(it("span", "mini-chip", "target", h[3].split("/").slice(1).join(" · ")));
+      acts.appendChild(smallBtn("close", t("hwClose"), function () {
+        SB.confirm(t("hwCloseAsk"), function (ok) {
+          if (ok) { SB.haptic("success"); SB.send({ v: 1, u: SB.uuid(), t: "hw", g: hub.gid, op: "close", id: h[0] }); }
+        });
+      }));
+      row.appendChild(acts);
+    }
+    return row;
+  }
+
+  function homeworkSection(box) {
+    if (!v3()) return;
+    var head = el("div", "h2row");
+    head.appendChild(el("h2", "", t("hwTitle")));
+    head.appendChild(smallBtn("plus", t("hwGive"), hwSheet));
+    box.appendChild(head);
+    var list = el("div", "hw-list");
+    if (!hub.hw.length) list.appendChild(el("div", "empty-state", t("hwNone")));
+    hub.hw.slice(0, 2).forEach(function (h) {
+      var r = hwRow(h, false);
+      r.addEventListener("click", function () { sub(hwScreen); });
+      r.classList.add("tappable");
+      list.appendChild(r);
+    });
+    if (hub.hw.length > 2) {
+      var more = el("button", "link", t("hwAll") + " (" + hub.hw.length + ")");
+      more.type = "button";
+      more.addEventListener("click", function () { sub(hwScreen); });
+      list.appendChild(more);
+    }
+    box.appendChild(list);
+    var linked = hub.st.filter(function (s) { return s[6]; }).length;
+    if (hub.sa) box.appendChild(el("p", "hint", t("hwLinked", { k: linked, n: hub.st.length })));
+  }
+
+  function hwScreen() {
+    var box = screen("hw");
+    backRow(box, t("hwTitle"));
+    box.appendChild(it("button", "btn", "plus", t("hwGive")));
+    box.lastChild.type = "button";
+    box.lastChild.addEventListener("click", hwSheet);
+    if (!hub.hw.length) box.appendChild(el("div", "empty-state", t("hwNone")));
+    hub.hw.forEach(function (h) { box.appendChild(hwRow(h, true)); });
+    box.appendChild(el("p", "hint", t("hwNote")));
+  }
+
+  // ближайший день занятий группы после сегодняшнего (дни недели 1–7, «1,3,5»)
+  function nextLessonDate() {
+    var days = (hub.days || "").split(",").map(Number).filter(Boolean);
+    var d = SB.parseISO(hub.today);
+    for (var i = 1; i <= 7; i++) {
+      var x = SB.addDays(d, i), wd = x.getDay() || 7;
+      if (!days.length || days.indexOf(wd) >= 0) return x;
+    }
+    return SB.addDays(d, 2);
+  }
+
+  function hwSheet() {
+    SB.sheet(t("hwTitle"), function (body, close) {
+      var state = { due: SB.iso(nextLessonDate()), qz: "" };
+      body.appendChild(el("label", "field-label", t("hwText")));
+      var ta = el("textarea", "hw-input");
+      ta.maxLength = 300;
+      ta.placeholder = t("hwTextPh");
+      body.appendChild(ta);
+      var cnt = el("div", "counter-line");
+      cnt.appendChild(el("span", "", ""));
+      var n = el("span", "", "0/300");
+      cnt.appendChild(n);
+      body.appendChild(cnt);
+      body.appendChild(el("label", "field-label", t("hwWhen")));
+      var dues = el("div", "chips");
+      var today = SB.parseISO(hub.today);
+      [[SB.iso(nextLessonDate()), t("hwNextLesson")], [SB.iso(SB.addDays(today, 2)), t("hwIn2")],
+       [SB.iso(SB.addDays(today, 7)), t("hwWeek")], ["", t("hwNoDate")]].forEach(function (x, i) {
+        var c = el("button", "chip" + (i === 0 ? " on" : ""), x[1] + (x[0] ? " · " + dmShort(x[0]) : ""));
+        c.type = "button";
+        c.addEventListener("click", function () {
+          state.due = x[0];
+          Array.prototype.forEach.call(dues.children, function (y) { y.classList.remove("on"); });
+          c.classList.add("on"); SB.haptic("select");
+        });
+        dues.appendChild(c);
+      });
+      body.appendChild(dues);
+      // наборы практики станции группы (тот же контент, что в кабинете ученика)
+      if (hub.sc === "en" && hub.stc) {
+        body.appendChild(el("label", "field-label", t("hwQuiz")));
+        var quiz = el("div", "chips");
+        var none = el("button", "chip on", t("hwQuizNone"));
+        none.type = "button";
+        quiz.appendChild(none);
+        var pickQuiz = function (b, code) {
+          state.qz = code;
+          Array.prototype.forEach.call(quiz.children, function (y) { y.classList.remove("on"); });
+          b.classList.add("on"); SB.haptic("select");
+        };
+        none.addEventListener("click", function () { pickQuiz(none, ""); });
+        body.appendChild(quiz);
+        fetch("../content/en/index.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(function (idx) {
+          (idx.stages[hub.stc] || []).forEach(function (s) {
+            var b = el("button", "chip", s[0] + ". " + s[1]);
+            b.type = "button";
+            b.addEventListener("click", function () { pickQuiz(b, "en/" + hub.stc + "/" + s[0]); });
+            quiz.appendChild(b);
+          });
+        }).catch(function () { /* без списка тестов: задание всё равно можно задать */ });
+      }
+      body.appendChild(el("p", "hint", t("hwNote")));
+      var send = it("button", "btn", "send", t("hwSend"));
+      send.type = "button";
+      send.disabled = true;
+      ta.addEventListener("input", function () {
+        n.textContent = ta.value.length + "/300";
+        send.disabled = !ta.value.trim();
+      });
+      send.addEventListener("click", function () {
+        var text = ta.value.replace(/\s+/g, " ").trim();
+        if (!text) return;
+        SB.haptic("success");
+        var body2 = { v: 1, u: SB.uuid(), t: "hw", g: hub.gid, op: "add", x: text };
+        if (state.due) body2.due = state.due;
+        if (state.qz) body2.qz = state.qz;
+        if (SB.send(body2)) close();
+      });
+      body.appendChild(send);
+      setTimeout(function () { try { ta.focus(); } catch (e) { /* ничего */ } }, 300);
+    });
+  }
+
+  function cleanName(v) {
+    var s = (v || "").replace(/\s+/g, " ").trim();
+    return s.length >= 3 && s.length <= 60 && !/\d/.test(s) ? s : null;
+  }
+
+  function langSeg(initial, onChange) {
+    var seg = el("div", "seg");
+    [["ru", "Русский"], ["uz", "Oʻzbekcha"]].forEach(function (x) {
+      var b = el("button", initial === x[0] ? "on" : "", x[1]);
+      b.type = "button";
+      b.addEventListener("click", function () {
+        Array.prototype.forEach.call(seg.children, function (y) { y.classList.remove("on"); });
+        b.classList.add("on"); onChange(x[0]); SB.haptic("select");
+      });
+      seg.appendChild(b);
+    });
+    return seg;
+  }
+
+  function toggleRow(text, on, onChange) {
+    var b = el("button", "toggle-row" + (on ? " on" : ""));
+    b.type = "button";
+    b.appendChild(el("span", "grow", text));
+    b.appendChild(el("span", "switch"));
+    b.addEventListener("click", function () { on = !on; b.classList.toggle("on", on); onChange(on); SB.haptic("select"); });
+    return b;
+  }
+
+  function addStudentSheet() {
+    SB.sheet(t("stAddTitle"), function (body) {
+      var st = { l: SB.lang(), c: 1, inv: hub.sa ? 1 : 0 };
+      body.appendChild(el("label", "field-label", t("stName")));
+      var name = el("input", "");
+      name.type = "text";
+      name.placeholder = t("stNamePh");
+      name.maxLength = 60;
+      body.appendChild(name);
+      body.appendChild(el("label", "field-label", t("stLang")));
+      body.appendChild(langSeg(st.l, function (v) { st.l = v; }));
+      body.appendChild(toggleRow(t("stConsent"), true, function (v) { st.c = v ? 1 : 0; }));
+      if (hub.sa) body.appendChild(toggleRow(t("stInvite"), true, function (v) { st.inv = v ? 1 : 0; }));
+      var go2 = it("button", "btn", "plus", t("stSaveAdd"));
+      go2.type = "button";
+      go2.addEventListener("click", function () {
+        var n = cleanName(name.value);
+        if (!n) { SB.toast(t("stNameBad"), true); return; }
+        SB.haptic("success");
+        SB.send({ v: 1, u: SB.uuid(), t: "sm", g: hub.gid, op: "add", n: n, l: st.l, c: st.c, inv: st.inv });
+      });
+      body.appendChild(go2);
+      setTimeout(function () { try { name.focus(); } catch (e) { /* ничего */ } }, 300);
+    });
+  }
+
+  function editStudentSheet(s) {
+    SB.sheet(t("stEditTitle") + " — " + s[1], function (body) {
+      var st = { l: s[2] || "ru", c: s[4] ? 1 : 0 };
+      body.appendChild(el("label", "field-label", t("stFullName")));
+      var name = el("input", "");
+      name.type = "text";
+      name.placeholder = t("stFullNamePh");
+      name.maxLength = 60;
+      body.appendChild(name);
+      body.appendChild(el("label", "field-label", t("stLang")));
+      body.appendChild(langSeg(st.l, function (v) { st.l = v; }));
+      body.appendChild(toggleRow(t("stConsent"), !!st.c, function (v) { st.c = v ? 1 : 0; }));
+      var save = it("button", "btn", "check", t("stSaveEdit"));
+      save.type = "button";
+      save.addEventListener("click", function () {
+        var out = { v: 1, u: SB.uuid(), t: "sm", g: hub.gid, op: "edit", sid: s[0], l: st.l, c: st.c };
+        if (name.value.trim()) {
+          var n = cleanName(name.value);
+          if (!n) { SB.toast(t("stNameBad"), true); return; }
+          out.n = n;
+        }
+        SB.haptic("success");
+        SB.send(out);
+      });
+      body.appendChild(save);
+    });
+  }
+
+  function studentAdmin(box, sid) {
+    if (!v3()) return;
+    var s = student(sid);
+    var c = el("div", "card student-admin");
+    c.appendChild(el("h3", "ctitle", t("stManage")));
+    var line = el("div", "cab-line");
+    line.appendChild(SB.icon(s[6] ? "checkCircle" : "user"));
+    line.appendChild(el("span", "grow", t("stCabinet") + ": " + (s[6] ? t("stLinked") : t("stNotLinked"))));
+    c.appendChild(line);
+    var acts = el("div", "admin-acts");
+    if (hub.sa) {
+      acts.appendChild(smallBtn("send", t("stInviteBtn"), function () {
+        SB.haptic("success");
+        SB.send({ v: 1, u: SB.uuid(), t: "sm", g: hub.gid, op: "inv", sid: sid });
+      }));
+    }
+    acts.appendChild(smallBtn("pen", t("stEdit"), function () { editStudentSheet(s); }));
+    acts.appendChild(smallBtn("minus", t("stRemove"), function () {
+      SB.confirm(t("stRemoveAsk", { n: s[1] }), function (ok) {
+        if (ok) { SB.haptic("warning"); SB.send({ v: 1, u: SB.uuid(), t: "sm", g: hub.gid, op: "rm", sid: sid }); }
+      });
+    }));
+    c.appendChild(acts);
+    if (hub.sa && !s[6]) c.appendChild(el("p", "hint", t("stInviteNote")));
+    if (!hub.sa) c.appendChild(el("p", "hint", t("stAppOff")));
+    box.appendChild(c);
   }
 
   // ---------------------------------------------------------------- запуск

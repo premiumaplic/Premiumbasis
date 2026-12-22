@@ -127,22 +127,27 @@ def url(con, conf, today: date | None = None) -> str | None:
     return link if len(link) <= PANEL_LIMIT else None
 
 
-def owner_row(con, conf) -> list[KeyboardButton]:
+def owner_rows(con, conf) -> list[list[KeyboardButton]]:
+    """Приложения руководителя: панель центра, ученики центра (одна или несколько кнопок), меню."""
+    from bot import manage
     link = url(con, conf)
-    row = [KeyboardButton(text=BTN_PANEL, web_app=WebAppInfo(url=link))] if link else []
-    return row + [KeyboardButton(text=BTN_MENU)]
+    first = [KeyboardButton(text=BTN_PANEL, web_app=WebAppInfo(url=link))] if link else []
+    students = manage.buttons(con, conf)
+    rows = [first + students] if len(students) == 1 else [first] + [students[i:i + 3] for i in range(0, len(students), 3)]
+    rows.append([KeyboardButton(text=BTN_MENU)])
+    return [r for r in rows if r]
 
 
 def keyboard(con, conf, teacher=None) -> ReplyKeyboardMarkup:
-    """Кнопки владельца под полем ввода (если владелец ещё и учитель — плюс его группы)."""
-    row = owner_row(con, conf)
+    """Кнопки владельца и менеджера под полем ввода (если владелец ещё и учитель — плюс его группы)."""
+    rows = owner_rows(con, conf)
     if teacher is not None:
-        markup = hub.teacher_keyboard(con, conf, teacher, extra=row)
+        markup = hub.teacher_keyboard(con, conf, teacher, extra=rows)
         if markup is not None:
             return markup
-    return ReplyKeyboardMarkup(resize_keyboard=True, is_persistent=True,
-                               keyboard=[row, [KeyboardButton(text=t("btn_refresh", "ru"))]],
-                               input_field_placeholder="Панель центра или меню")
+    rows[-1].append(KeyboardButton(text=t("btn_refresh", "ru")))
+    return ReplyKeyboardMarkup(resize_keyboard=True, is_persistent=True, keyboard=rows,
+                               input_field_placeholder="Панель центра, ученики или меню")
 
 
 def parse_action(raw: str) -> str | None:

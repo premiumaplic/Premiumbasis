@@ -14,9 +14,37 @@ def week_start(day: date) -> date:
 
 # ---------------------------------------------------------------- вопросы и фразы
 
-def questions_for(con, subject_code: str) -> list:
+def stage_sort(con, stage_id: int | None) -> int | None:
+    """Порядковый номер станции (stages.sort) или None, если станции нет."""
+    if not stage_id:
+        return None
+    row = con.execute("SELECT sort FROM stages WHERE id = ?", (stage_id,)).fetchone()
+    return row["sort"] if row else None
+
+
+def questions_for(con, subject_code: str, stage_sort: int | None = None) -> list[dict]:
+    """Вопросы недели предмета. С номером станции (stage_sort) — только те, что положены на этой
+    станции, а «можно пропустить» (optional) — с учётом того, с какой станции вопрос обязательный.
+
+    Без номера станции — все включённые вопросы предмета (так их видят карточки и выгрузка Excel).
+    """
     rows = con.execute("SELECT * FROM questions WHERE active = 1 ORDER BY sort").fetchall()
-    return [q for q in rows if q["subjects"] == "*" or subject_code in q["subjects"].split(",")]
+    out = []
+    for q in rows:
+        if not (q["subjects"] == "*" or subject_code in q["subjects"].split(",")):
+            continue
+        if stage_sort is not None and q["min_sort"] is not None and stage_sort < q["min_sort"]:
+            continue
+        item = dict(q)
+        if stage_sort is not None and q["req_sort"] is not None:
+            item["optional"] = 0 if stage_sort >= q["req_sort"] else 1
+        out.append(item)
+    return out
+
+
+def questions_for_group(con, g) -> list[dict]:
+    """Вопросы недельного отчёта группы — по предмету и станции группы."""
+    return questions_for(con, g["subject"], stage_sort(con, g["stage_id"]))
 
 
 def goals_for(con, subject_code: str, only_active: bool = True) -> list:

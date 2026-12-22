@@ -3,13 +3,14 @@
 import datetime as dt
 
 from bot import hints, reports, repo
-from tests.conftest import ACTOR, make_group, make_teacher
+from tests.conftest import ACTOR, legacy_questions, make_group, make_teacher
 
 ON = dt.date(2026, 11, 20)            # пятница
 WEEK = dt.date(2026, 11, 16)
 
 
 def setup(con, stage="a1", start=dt.date(2026, 9, 1)):
+    legacy_questions(con)
     tid = make_teacher(con)
     gid = make_group(con, teacher_id=tid, stage=stage, start=start)
     sid = repo.add_student(con, ACTOR, "Азиз Каримов", "ru", True, gid, dt.date(2026, 9, 1))

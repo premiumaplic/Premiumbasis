@@ -11,7 +11,7 @@ from datetime import date, timedelta
 
 from aiogram.types import KeyboardButton, ReplyKeyboardMarkup, WebAppInfo
 
-from bot import forms, hints, profiles, progress, repo, reports, rules, schedule
+from bot import forms, hints, homework, profiles, progress, repo, reports, rules, schedule
 from bot.payload import encode_param
 from bot.texts import t
 
@@ -85,7 +85,7 @@ def payload(con, g, lang: str, today: date, teacher=None) -> dict:
     for s in students:
         cur = repo.current_stage(con, s["id"], g["subject"]) if g["has_map"] else None
         st.append([s["id"], repo.short_name(s["full_name"]), s["card_lang"], cur["stage_id"] if cur else 0,
-                   1 if s["consent"] else 0, hist[s["id"]]])
+                   1 if s["consent"] else 0, hist[s["id"]], 1 if s["tg_id"] else 0])
     header = schedule.group_header(g, lang, today).split(" · ", 1)
     data = {
         "v": 2, "f": "hub", "gid": g["id"], "g": g["name"], "sj": g[f"subject_{suffix}"], "sc": g["subject"],
@@ -106,6 +106,12 @@ def payload(con, g, lang: str, today: date, teacher=None) -> dict:
         # саппорт-учитель в чужой группе: показать, чья это группа
         "rl": 1 if teacher is not None and g["teacher_id"] != teacher["id"] else 0,
         "tn": repo.short_name(g["teacher_name"]) if g["teacher_name"] else "",
+        # домашние задания: [номер, текст, срок, набор практики, сколько сделали, дата выдачи]
+        "hw": [[h["id"], h["text"], h["due_date"] or "", h["quiz"] or "", h["done"], (h["created_at"] or "")[:10]]
+               for h in homework.for_group(con, g["id"])],
+        "sa": 1 if repo.students_app_on(con) else 0,
+        "stc": g["stage_code"] or "",
+        "days": g["weekdays"] or "",
     }
     data["cr"], data["pf"] = skills(con, g, students, lang)
     return data
@@ -141,7 +147,10 @@ def _trim_steps():
         for rec in d["pf"].values():
             rec[4], rec[5] = [], []
 
-    return [no_about, no_why, no_units, short_topics, short_history, no_last_week, no_topics]
+    def short_homework(d):
+        d["hw"] = [h[:1] + [h[1][:90]] + h[2:] for h in d["hw"][:6]]
+
+    return [no_about, no_why, no_units, short_homework, short_topics, short_history, no_last_week, no_topics]
 
 
 def url(con, conf, g, lang: str, today: date, teacher=None) -> str | None:
@@ -187,7 +196,7 @@ def teacher_keyboard(con, conf, teacher, today: date | None = None, extra: list 
                      ) -> ReplyKeyboardMarkup | None:
     """Кнопки под полем ввода: по одной на каждую группу учителя + «Обновить».
 
-    extra — кнопки владельца (если владелец ещё и учитель): ставятся первой строкой.
+    extra — строки кнопок руководителя (если владелец или менеджер ещё и учитель): ставятся первыми.
     Саппорт-учителю — ещё «🛟 Все группы»: выбрать любую группу центра.
     """
     today = today or schedule.today()
@@ -196,7 +205,7 @@ def teacher_keyboard(con, conf, teacher, today: date | None = None, extra: list 
     support = repo.is_support(teacher)
     if not buttons and not extra and not support:
         return None
-    rows = [extra] if extra else []
+    rows = [list(r) for r in extra] if extra else []
     rows += [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
     last = [KeyboardButton(text=t("btn_refresh", lang))]
     if support:

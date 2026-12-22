@@ -8,10 +8,12 @@ TEXTS = {
     "no_access": {
         "ru": "Здравствуйте. Это служебный бот учебного центра, доступ к нему есть только у сотрудников.\n\n"
               "Ваш Telegram ID: {id}\n"
-              "Передайте этот номер администратору центра. После того как вас добавят, отправьте /start.",
+              "Передайте этот номер администратору центра. После того как вас добавят, отправьте /start.\n\n"
+              "Если вы ученик центра — откройте ссылку-приглашение, которую прислал учитель.",
         "uz": "Assalomu alaykum. Bu oʻquv markazining xizmat boti, undan faqat xodimlar foydalana oladi.\n\n"
               "Sizning Telegram ID raqamingiz: {id}\n"
-              "Ushbu raqamni markaz administratoriga yuboring. Sizni qoʻshganlaridan soʻng /start yuboring.",
+              "Ushbu raqamni markaz administratoriga yuboring. Sizni qoʻshganlaridan soʻng /start yuboring.\n\n"
+              "Agar siz markaz oʻquvchisi boʻlsangiz — oʻqituvchi yuborgan taklif havolasini oching.",
     },
     "my_id": {
         "ru": "Ваш Telegram ID: {id}",
@@ -215,6 +217,94 @@ TEXTS = {
         "ru": "Нажмите /start, чтобы выбрать группу.",
         "uz": "Guruhni tanlash uchun /start bosing.",
     },
+
+    # ---------------------------------------------------------------- версия 3: домашние задания
+    "hw_saved": {
+        "ru": "Сохранено: домашнее задание группе {group}. Сообщение получили учеников: {n} (подключённые к боту).",
+        "uz": "Saqlandi: {group} guruhiga uy vazifasi. Xabarni olgan oʻquvchilar: {n} (botga ulanganlar).",
+    },
+    "hw_closed": {"ru": "Задание группы {group} закрыто.", "uz": "{group} guruhining vazifasi yopildi."},
+    "hw_due": {"ru": " Срок — {d}.", "uz": " Muddat — {d}."},
+    "hw_new": {
+        "ru": "Новое домашнее задание ({group}):\n{text}{due}\n\nОтметить выполнение можно в кабинете.",
+        "uz": "Yangi uy vazifasi ({group}):\n{text}{due}\n\nBajarilganini kabinetda belgilash mumkin.",
+    },
+    "err_hw_text": {"ru": "текст задания — от 1 до 300 знаков.", "uz": "vazifa matni — 1 dan 300 belgigacha."},
+    "err_hw_due": {"ru": "срок — от сегодняшнего дня и не дальше 60 дней.",
+                   "uz": "muddat — bugundan boshlab va 60 kundan oshmasin."},
+    "err_hw_full": {"ru": "у группы уже 12 открытых заданий — закройте старые.",
+                    "uz": "guruhda 12 ta ochiq vazifa bor — eskilarini yoping."},
+
+    # ---------------------------------------------------------------- версия 3: ученики группы
+    "err_student_name": {"ru": "имя и фамилия — от 3 до 60 знаков, без цифр.",
+                         "uz": "ism va familiya — 3 dan 60 belgigacha, raqamsiz."},
+    "err_student_exists": {"ru": "такой ученик уже есть в группе.", "uz": "bunday oʻquvchi guruhda allaqachon bor."},
+    "err_students_off": {"ru": "кабинет ученика выключен руководителем.",
+                         "uz": "oʻquvchi kabineti rahbar tomonidan oʻchirilgan."},
+    "st_added": {"ru": "Сохранено: {name} добавлен(а) в группу {group}.",
+                 "uz": "Saqlandi: {name} {group} guruhiga qoʻshildi."},
+    "st_enrolled_existing": {
+        "ru": "{name} уже есть в базе центра — записан(а) в группу {group}, история сохранена.",
+        "uz": "{name} markaz bazasida bor — {group} guruhiga yozildi, tarix saqlandi.",
+    },
+    "st_edited": {"ru": "Сохранено: {name} (изменений: {n}).", "uz": "Saqlandi: {name} (oʻzgarishlar: {n})."},
+    "st_removed": {"ru": "{name} больше не в группе {group}. История отчётов сохранена.",
+                   "uz": "{name} endi {group} guruhida emas. Hisobotlar tarixi saqlandi."},
+    "st_invite_made": {"ru": "Приглашение для {name} — в следующем сообщении.",
+                       "uz": "{name} uchun taklif — keyingi xabarda."},
+    "invite_text": {
+        "ru": "Приглашение в кабинет ученика — {name}:\n{link}\n\n"
+              "Перешлите эту ссылку ученику. Ссылка одноразовая и действует 14 дней. "
+              "В кабинете ученик видит свою станцию, отчёты учителя, домашние задания и тесты.",
+        "uz": "Oʻquvchi kabinetiga taklif — {name}:\n{link}\n\n"
+              "Ushbu havolani oʻquvchiga yuboring. Havola bir martalik va 14 kun amal qiladi. "
+              "Kabinetda oʻquvchi oʻz bosqichini, oʻqituvchi hisobotlarini, uy vazifalari va testlarni koʻradi.",
+    },
+
+    # ---------------------------------------------------------------- версия 3: кабинет ученика
+    "btn_cabinet": {"ru": "🎓 Кабинет", "uz": "🎓 Kabinet"},
+    "student_placeholder": {"ru": "Откройте кабинет кнопкой ниже", "uz": "Kabinetni pastdagi tugma bilan oching"},
+    "student_hello": {
+        "ru": "Здравствуйте, {name}.\n\n"
+              "Ваш кабинет открывается кнопкой «🎓 Кабинет» под строкой ввода: станция обучения, отчёты учителя, "
+              "домашние задания и тесты. Если кнопки не видно, нажмите значок клавиатуры справа в строке ввода.",
+        "uz": "Assalomu alaykum, {name}.\n\n"
+              "Kabinetingiz yozish maydoni ostidagi «🎓 Kabinet» tugmasi bilan ochiladi: oʻqish bosqichi, "
+              "oʻqituvchi hisobotlari, uy vazifalari va testlar. Tugma koʻrinmasa, yozish maydonining oʻng "
+              "tomonidagi klaviatura belgisini bosing.",
+    },
+    "student_linked": {
+        "ru": "Готово: кабинет подключён к ученику {name}.",
+        "uz": "Tayyor: kabinet {name} oʻquvchisiga ulandi.",
+    },
+    "link_bad": {
+        "ru": "Приглашение не подошло: оно уже использовано или устарело. Попросите у учителя новое.",
+        "uz": "Taklif yaroqsiz: u ishlatilgan yoki muddati oʻtgan. Oʻqituvchidan yangisini soʻrang.",
+    },
+    "link_taken": {
+        "ru": "Этот Telegram уже подключён к другому ученику ({name}). Если это ошибка, обратитесь к учителю.",
+        "uz": "Bu Telegram boshqa oʻquvchiga ({name}) ulangan. Xato boʻlsa, oʻqituvchiga murojaat qiling.",
+    },
+    "link_off": {
+        "ru": "Кабинет ученика сейчас выключен руководителем центра.",
+        "uz": "Oʻquvchi kabineti hozir markaz rahbari tomonidan oʻchirilgan.",
+    },
+    "student_rejected": {
+        "ru": "Не сохранено: данные кабинета устарели или повреждены. Нажмите «🔄 Обновить» и попробуйте снова.",
+        "uz": "Saqlanmadi: kabinet maʼlumotlari eskirgan yoki buzilgan. «🔄 Yangilash» ni bosing va qayta urining.",
+    },
+    "student_saved_practice": {"ru": "Сохранено уроков практики: {n}, очков: +{xp}.",
+                               "uz": "Saqlangan mashq darslari: {n}, ochko: +{xp}."},
+    "student_cap": {"ru": "Дневной предел — {cap} очков; завтра можно снова.",
+                    "uz": "Kunlik chegara — {cap} ochko; ertaga yana mumkin."},
+    "student_saved_hw": {"ru": "Отмечено выполненных заданий: {n}.", "uz": "Bajarilgan deb belgilangan vazifalar: {n}."},
+    "student_rank_line": {"ru": "Ранг {rank} · {xp} очков.", "uz": "Daraja {rank} · {xp} ochko."},
+    "student_no_groups": {
+        "ru": "Вы пока не записаны ни в одну группу. Обратитесь к учителю.",
+        "uz": "Siz hali birorta guruhga yozilmagansiz. Oʻqituvchiga murojaat qiling.",
+    },
+    "student_press": {"ru": "Откройте кабинет кнопкой «🎓 Кабинет» внизу.",
+                      "uz": "Kabinetni pastdagi «🎓 Kabinet» tugmasi bilan oching."},
 }
 
 

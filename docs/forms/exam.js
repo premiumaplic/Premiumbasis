@@ -28,13 +28,13 @@
     var top = el("div", "topbar");
     var title = el("div", "grow");
     title.appendChild(el("h1", "", data.mode === "score" ? t("exam") : t("decision")));
-    title.appendChild(el("span", "group-chip", "👥 " + data.g));
+    title.appendChild(el("span", "group-chip", data.g));
     top.appendChild(title);
     app.appendChild(top);
     if (SB.demoMode) app.appendChild(el("p", "hint", t("demo")));
 
     var info = el("div", "card soft");
-    info.appendChild(el("div", "", data.sn + "  ➜  " + (data.nx || (data.fork ? "CEFR / IELTS" : t("endOfRoute")))));
+    info.appendChild(el("div", "", data.sn + "  →  " + (data.nx || (data.fork ? "CEFR / IELTS" : t("endOfRoute")))));
     if (data.mode === "score" && data.pass !== null && data.max !== null) {
       info.appendChild(el("div", "hint", t("passScore", { p: data.pass, m: data.max })));
     }

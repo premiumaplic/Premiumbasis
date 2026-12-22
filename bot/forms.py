@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta
 
 from aiogram.types import KeyboardButton, ReplyKeyboardMarkup, WebAppInfo
 
-from bot import exams, hints, profiles, progress, repo, reports, schedule
+from bot import exams, hints, homework, profiles, progress, repo, reports, schedule
 from bot.payload import SEND_DATA_LIMIT, byte_size, encode_param
 from bot.texts import t
 from bot.timefmt import human_time
@@ -48,7 +48,7 @@ def attendance_payload(con, g, lang: str, today: date, students=None) -> dict:
 
 def weekly_payload(con, g, lang: str, today: date, students=None) -> dict:
     students = students if students is not None else _students(con, g["id"])
-    questions = reports.questions_for(con, g["subject"])
+    questions = reports.questions_for_group(con, g)
     current = reports.week_start(today)
     weeks = [current - timedelta(weeks=i) for i in range(WEEKLY_WEEKS_BACK + 1)]
     saved = reports.reports_for_weeks(con, g["id"], weeks)
@@ -197,8 +197,10 @@ class Result:
     group_id: int | None = None
     lines: list[str] = field(default_factory=list)
     action: str = ""            # "cards" — после ответа прислать карточки группы
-    notify_owner: str = ""      # сообщение владельцу (например, учитель перевёл группу)
+    notify_owner: str = ""      # сообщение владельцу и менеджеру (например, учитель перевёл группу)
     ids: list[int] | None = None  # для "cards": каким ученикам (None — всем готовым)
+    invites: list = field(default_factory=list)          # [(имя ученика, код приглашения)]
+    notify_students: list = field(default_factory=list)  # [(Telegram ID ученика, текст)]
 
 
 def _ints(value) -> bool:
@@ -272,10 +274,11 @@ def _save_weekly(con, teacher, g, data, tg_id: int, today: date, lang: str) -> l
     if week.weekday() != 0 or not current - timedelta(weeks=WEEKLY_WEEKS_BACK) <= week <= current:
         raise FormError("err_week")
     qids = data.get("q")
-    allowed = [q["id"] for q in reports.questions_for(con, g["subject"])]
+    questions = reports.questions_for_group(con, g)
+    allowed = [q["id"] for q in questions]
     if not isinstance(qids, list) or qids != allowed:
         raise FormError("err_questions")
-    optional = [bool(q["optional"]) for q in reports.questions_for(con, g["subject"])]
+    optional = [bool(q["optional"]) for q in questions]
     goal_ids = {x["id"] for x in reports.goals_for(con, g["subject"], only_active=False)}
     rows = data.get("r")
     if not isinstance(rows, list) or not rows or len(rows) > 200:
@@ -524,10 +527,124 @@ def _save_profile(con, teacher, g, data, tg_id: int, today: date, lang: str) -> 
     return lines
 
 
+HW_DUE_DAYS = 60
+
+
+def _save_homework(con, teacher, g, data, tg_id: int, today: date, lang: str, out: Result) -> list[str]:
+    """Домашнее задание группе: op add (текст, срок, набор практики) или close (номер)."""
+    op = data.get("op")
+    if op == "close":
+        hw = homework.get(con, data.get("id")) if _ints(data.get("id")) else None
+        if hw is None or hw["group_id"] != g["id"]:
+            raise FormError("err_bad_data")
+        homework.close(con, tg_id, hw["id"])
+        return [t("hw_closed", lang, group=g["name"])]
+    if op != "add":
+        raise FormError("err_bad_data")
+    text = homework.clean_text(data.get("x"))
+    if text is None:
+        raise FormError("err_hw_text")
+    due = None
+    if data.get("due"):
+        try:
+            due = date.fromisoformat(data["due"])
+        except (TypeError, ValueError):
+            raise FormError("err_bad_data") from None
+        if not today <= due <= today + timedelta(days=HW_DUE_DAYS):
+            raise FormError("err_hw_due")
+    quiz = data.get("qz") or None
+    if quiz is not None and (not isinstance(quiz, str) or not homework.QUIZ_RE.match(quiz)
+                             or quiz.split("/")[0] != g["subject"]):
+        raise FormError("err_bad_data")
+    if homework.active_count(con, g["id"]) >= homework.ACTIVE_MAX:
+        raise FormError("err_hw_full")
+    homework.add(con, tg_id, g["id"], text, due, quiz)
+    linked = [s for s in repo.group_students(con, g["id"]) if s["tg_id"]]
+    for s in linked:
+        s_lang = "uz" if s["card_lang"] == "uz" else "ru"
+        when = t("hw_due", s_lang, d=due.strftime("%d.%m")) if due else ""
+        out.notify_students.append((s["tg_id"], t("hw_new", s_lang, group=g["name"], text=text, due=when)))
+    return [t("hw_saved", lang, group=g["name"], n=len(linked))]
+
+
+NAME_MIN, NAME_MAX = 3, 60
+
+
+def _clean_name(value) -> str | None:
+    if not isinstance(value, str):
+        return None
+    name = " ".join(value.split())
+    return name if NAME_MIN <= len(name) <= NAME_MAX and not any(ch.isdigit() for ch in name) else None
+
+
+def _save_students(con, teacher, g, data, tg_id: int, today: date, lang: str, out: Result) -> list[str]:
+    """Ученики своей группы: add (новый или уже есть в базе), edit, rm (убрать из группы), inv (приглашение)."""
+    op = data.get("op")
+    if op == "add":
+        name = _clean_name(data.get("n"))
+        card_lang, consent = data.get("l"), data.get("c")
+        if name is None:
+            raise FormError("err_student_name")
+        if card_lang not in ("ru", "uz") or consent not in (0, 1) or isinstance(consent, bool):
+            raise FormError("err_bad_data")
+        same = repo.students_by_name(con, name)
+        if any(repo.is_enrolled(con, s["id"], g["id"]) for s in same):
+            raise FormError("err_student_exists")
+        if len(same) == 1:
+            sid = same[0]["id"]
+            repo.enroll(con, tg_id, sid, g["id"], today)
+            repo.place_on_map_if_needed(con, tg_id, sid, g["id"], today)
+            line = t("st_enrolled_existing", lang, name=name, group=g["name"])
+        else:
+            sid = repo.add_student(con, tg_id, name, card_lang, bool(consent), g["id"], today)
+            line = t("st_added", lang, name=name, group=g["name"])
+        out.notify_owner = f"ℹ️ Учитель {teacher['name']} добавил ученика {name} в группу {g['name']}."
+        if data.get("inv") == 1:
+            out.invites.append((name, repo.make_invite(con, tg_id, sid)))
+        return [line]
+    sid = data.get("sid")
+    if not _ints(sid) or not repo.is_enrolled(con, sid, g["id"]):
+        raise FormError("err_no_students")
+    s = repo.student(con, sid)
+    if op == "edit":
+        changed = 0
+        if "n" in data:
+            name = _clean_name(data["n"])
+            if name is None:
+                raise FormError("err_student_name")
+            if name != s["full_name"]:
+                repo.set_student_field(con, tg_id, sid, "full_name", name)
+                changed += 1
+        if "l" in data:
+            if data["l"] not in ("ru", "uz"):
+                raise FormError("err_bad_data")
+            if data["l"] != s["card_lang"]:
+                repo.set_student_field(con, tg_id, sid, "card_lang", data["l"])
+                changed += 1
+        if "c" in data:
+            if data["c"] not in (0, 1) or isinstance(data["c"], bool):
+                raise FormError("err_bad_data")
+            if data["c"] != s["consent"]:
+                repo.set_student_field(con, tg_id, sid, "consent", data["c"])
+                changed += 1
+        return [t("st_edited", lang, name=repo.student(con, sid)["full_name"], n=changed)]
+    if op == "rm":
+        repo.unenroll(con, tg_id, sid, g["id"], today)
+        out.notify_owner = (f"ℹ️ Учитель {teacher['name']} убрал ученика {s['full_name']} из группы {g['name']}. "
+                            "Если ученик ушёл из центра — отправьте его в архив (Ученики центра).")
+        return [t("st_removed", lang, name=s["full_name"], group=g["name"])]
+    if op == "inv":
+        if not repo.students_app_on(con):
+            raise FormError("err_students_off")
+        out.invites.append((s["full_name"], repo.make_invite(con, tg_id, sid)))
+        return [t("st_invite_made", lang, name=s["full_name"])]
+    raise FormError("err_bad_data")
+
+
 SAVERS = {"att": _save_attendance, "wk": _save_weekly, "tp": _save_topic, "ex": _save_exam,
           "hints": _save_hints, "move": _save_move, "cards": _save_cards, "export": _save_export,
-          "pf": _save_profile}
-NEEDS_RESULT = {"move", "cards", "export"}   # этим обработчикам нужен сам ответ (уведомление владельцу, список)
+          "pf": _save_profile, "hw": _save_homework, "sm": _save_students}
+NEEDS_RESULT = {"move", "cards", "export", "hw", "sm"}   # этим обработчикам нужен сам ответ (уведомление владельцу, список)
 
 
 def process(con, teacher, tg_id: int, raw: str, sent_at: datetime, now: datetime) -> Result:

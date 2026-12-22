@@ -165,11 +165,22 @@ async def form_data(message: Message, bot: Bot, con, conf, teacher, is_owner: bo
     if result.text:
         # данные групп в кнопках-приложениях обновляются после каждого сохранения
         await message.answer(result.text, reply_markup=keyboard(con, conf, teacher, is_owner))
-    if result.notify_owner and conf.owner_id and conf.owner_id != message.from_user.id:
+    if result.notify_owner:
+        for admin in repo.admin_ids(con, conf):
+            if admin == message.from_user.id:
+                continue
+            try:
+                await bot.send_message(admin, result.notify_owner)
+            except TelegramAPIError:
+                pass
+    for name, code in result.invites:
+        await message.answer(t("invite_text", teacher["lang"], name=name, link=repo.invite_link(con, code)))
+    for tg_id, text in result.notify_students:
         try:
-            await bot.send_message(conf.owner_id, result.notify_owner)
-        except TelegramAPIError:
-            pass
+            await bot.send_message(tg_id, text)
+        except TelegramAPIError as e:
+            log.info("Ученику %s не доставлено: %s", tg_id, type(e).__name__)
+        await asyncio.sleep(0.05)
     if result.action == "export" and result.group_id:
         await send_export(message, con, teacher, repo.group(con, result.group_id))
     if result.action == "cards" and result.group_id:

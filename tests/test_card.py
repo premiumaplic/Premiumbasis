@@ -7,7 +7,7 @@ import time
 from PIL import Image
 
 from bot import card, repo, reports
-from tests.conftest import ACTOR, make_group, make_teacher
+from tests.conftest import ACTOR, legacy_questions, make_group, make_teacher
 
 WEEKS = [dt.date(2026, 10, 26), dt.date(2026, 11, 2), dt.date(2026, 11, 9), dt.date(2026, 11, 16)]
 ON = dt.date(2026, 11, 20)
@@ -16,6 +16,7 @@ ON = dt.date(2026, 11, 20)
 def setup(con, lang="ru", name="Мухаммадали Каримов", comment="", subject="en", attendance=True):
     if attendance:
         repo.set_setting(con, ACTOR, "attendance_on", "1")
+    legacy_questions(con)
     tid = make_teacher(con)
     gid = make_group(con, teacher_id=tid, subject=subject, stage="a1" if subject == "en" else None,
                      start=dt.date(2026, 10, 15))

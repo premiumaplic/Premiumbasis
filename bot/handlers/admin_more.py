@@ -258,14 +258,28 @@ FIELDS = {1: ("text_ru", "вопрос по-русски"), 2: ("opts_ru", "4 в
           3: ("text_uz", "вопрос по-узбекски"), 4: ("opts_uz", "4 варианта по-узбекски")}
 
 
-def question_text(q) -> str:
+def _station(con, sort: int) -> str:
+    row = con.execute("SELECT name_ru FROM stages WHERE subject = 'en' AND sort = ? "
+                      "ORDER BY branch = 'main' DESC LIMIT 1", (sort,)).fetchone()
+    return row["name_ru"] if row else f"№{sort}"
+
+
+def question_text(q, con=None) -> str:
     subjects = "все предметы" if q["subjects"] == "*" else q["subjects"].replace("math", "математика")
     flags = []
-    if q["optional"]:
+    if q["optional"] and not (con is not None and q["req_sort"] is not None):
         flags.append("можно пропустить")
     if not q["active"]:
         flags.append("ВЫКЛЮЧЕН")
     lines = [f"❓ {q['text_ru']}  ({subjects})" + (f" — {', '.join(flags)}" if flags else "")]
+    if con is not None and (q["min_sort"] is not None or q["req_sort"] is not None):
+        parts = []
+        if q["min_sort"] is not None:
+            parts.append(f"появляется со станции {_station(con, q['min_sort'])}")
+        if q["req_sort"] is not None:
+            parts.append(f"обязательный со станции {_station(con, q['req_sort'])}, до неё можно пропустить")
+        lines.append("🗺 Английский: " + "; ".join(parts) + ". У групп без станции — " +
+                     ("можно пропустить." if q["optional"] else "обязательный."))
     lines += [f"   {i} — {q[f'opt{i}_ru']}" for i in range(4)]
     lines.append(f"🇺🇿 {q['text_uz']}" + ("" if q["uz_checked"] else "  (черновик, не проверен)"))
     lines += [f"   {i} — {q[f'opt{i}_uz']}" for i in range(4)]
@@ -289,7 +303,7 @@ async def question_card(cb: CallbackQuery, callback_data: A, state: FSMContext, 
     await state.clear()
     q = con.execute("SELECT * FROM questions WHERE id = ?", (callback_data.id,)).fetchone()
     qid = q["id"]
-    await show(cb, question_text(q), kb(
+    await show(cb, question_text(q, con), kb(
         [("✏️ Вопрос RU", A(act="q_edit", id=qid, arg=1)), ("✏️ Варианты RU", A(act="q_edit", id=qid, arg=2))],
         [("✏️ Вопрос UZ", A(act="q_edit", id=qid, arg=3)), ("✏️ Варианты UZ", A(act="q_edit", id=qid, arg=4))],
         [("✅ Узбекский проверен" if not q["uz_checked"] else "↩️ Снять отметку «проверен»",

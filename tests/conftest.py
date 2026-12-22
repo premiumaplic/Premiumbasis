@@ -21,6 +21,12 @@ def con():
     connection.close()
 
 
+def legacy_questions(con):
+    """Полный набор из 9 вопросов (как до версии 3): владелец может снова включить «Работу на уроке»
+    и «Дисциплину» — карточки, подсказки и выгрузка должны работать и с ними."""
+    con.execute("UPDATE questions SET active = 1 WHERE code IN ('classwork', 'discipline')")
+
+
 def make_teacher(con, tg_id=600001, name="Учитель Тестов", lang="ru"):
     return repo.save_teacher(con, ACTOR, tg_id, name, lang)[0]
 

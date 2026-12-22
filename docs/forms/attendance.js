@@ -35,7 +35,7 @@
     var top = el("div", "topbar");
     var title = el("div", "grow");
     title.appendChild(el("h1", "", t("attendance")));
-    var chip = el("span", "group-chip", "👥 " + data.g);
+    var chip = el("span", "group-chip", data.g);
     title.appendChild(chip);
     if (data.part) title.appendChild(el("span", "hint", "  " + t("part", { i: data.part[0], n: data.part[1] })));
     top.appendChild(title);

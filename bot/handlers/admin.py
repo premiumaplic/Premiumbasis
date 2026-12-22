@@ -28,8 +28,10 @@ CANCEL = [("✖️ Отмена", A(act="cancel"))]
 
 OWNER_HELLO = (
     "Здравствуйте.\n\n"
-    "Панель центра открывается кнопкой под строкой ввода: итоги недели, учителя, группы, станции учеников.\n"
-    "Учителя, группы, ученики, настройки и тексты находятся в меню ниже."
+    "Приложения центра — кнопки под строкой ввода:\n"
+    "📊 Панель центра — итоги недели, учителя, группы, станции, кому нужна помощь.\n"
+    "🎓 Ученики центра — все ученики в одном списке: добавить, перевести, станция, архив, приглашение в кабинет.\n"
+    "☰ Меню владельца — учителя, группы, Excel, настройки, тексты, бэкап."
 )
 
 
@@ -80,42 +82,51 @@ class StageScores(StatesGroup):
 
 # ================================================================ главное меню
 
-def menu_markup(teacher) -> object:
+def menu_markup(teacher, real_owner: bool = True) -> object:
     return kb(
         [("👩‍🏫 Учителя", A(act="teachers")), ("👥 Группы", A(act="groups"))],
         [("🎓 Ученики", A(act="students")), ("📥 Excel", A(act="excel"))],
         [("⚙️ Настройки", A(act="settings")), ("🎯 Баллы экзаменов", A(act="scores"))],
         [("📚 Тексты", A(act="texts")), ("📊 Сводка", A(act="summary"))],
-        [("💾 Бэкап сейчас", A(act="backup"))],
+        [("💾 Бэкап сейчас", A(act="backup"))] + ([("🧑‍💼 Менеджер", A(act="manager"))] if real_owner else []),
         [("📚 Мои группы (как учитель)", "t:groups:0")] if teacher else [],
     )
 
 
+MENU_TITLE = "Меню владельца. Что настроить?"
+
+
 @router.message(CommandStart())
 @router.message(Command("admin"))
-async def start(message: Message, state: FSMContext, con, conf, teacher=None) -> None:
+async def start(message: Message, state: FSMContext, con, conf, teacher=None, is_manager: bool = False,
+                real_owner: bool = True) -> None:
     await state.clear()
-    await message.answer(OWNER_HELLO + ("\nКнопки ваших групп как учителя тоже находятся под строкой ввода." if teacher else ""),
-                         reply_markup=panel.keyboard(con, conf, teacher))
-    await message.answer("Меню владельца. Что настроить?", reply_markup=menu_markup(teacher))
+    hello = OWNER_HELLO
+    if is_manager:
+        hello = hello.replace("Здравствуйте.", f"Здравствуйте, {repo.get_setting(con, 'manager_name') or 'менеджер'}. "
+                                               "Вы — менеджер центра.", 1)
+    if teacher:
+        hello += "\nКнопки ваших групп как учителя тоже находятся под строкой ввода."
+    await message.answer(hello, reply_markup=panel.keyboard(con, conf, teacher))
+    await message.answer(MENU_TITLE, reply_markup=menu_markup(teacher, real_owner))
 
 
 @router.message(F.text == panel.BTN_MENU)
-async def menu_button(message: Message, state: FSMContext, teacher=None) -> None:
+async def menu_button(message: Message, state: FSMContext, teacher=None, real_owner: bool = True) -> None:
     await state.clear()
-    await message.answer("Меню владельца. Что настроить?", reply_markup=menu_markup(teacher))
+    await message.answer(MENU_TITLE, reply_markup=menu_markup(teacher, real_owner))
 
 
 @router.message(Command("cancel"))
-async def cancel_cmd(message: Message, state: FSMContext, teacher=None) -> None:
+async def cancel_cmd(message: Message, state: FSMContext, teacher=None, real_owner: bool = True) -> None:
     await state.clear()
-    await message.answer("Отменено.", reply_markup=menu_markup(teacher))
+    await message.answer("Отменено.", reply_markup=menu_markup(teacher, real_owner))
 
 
 @router.callback_query(A.filter(F.act.in_({"menu", "cancel"})))
-async def menu(cb: CallbackQuery, state: FSMContext, teacher=None) -> None:
+async def menu(cb: CallbackQuery, state: FSMContext, teacher=None, real_owner: bool = True) -> None:
     await state.clear()
-    await show(cb, "Меню владельца. Что настроить?", menu_markup(teacher))
+    await show(cb, MENU_TITLE, menu_markup(teacher, real_owner))
 
 
 # ================================================================ учителя
@@ -840,6 +851,8 @@ SETTINGS = {
     "hint_growth_weeks": ("Похвала: недель роста подряд", "int:2:8"),
     "attendance_on": ("Посещаемость в боте", "bool"),   # новые настройки — в конец (номера кнопок не меняются)
     "hint_unclear_topics": ("Подсказка: со скольких непонятных тем у ученика", "int:1:20"),
+    "students_app_on": ("Кабинет ученика (подключение по приглашениям)", "bool"),
+    "xp_daily_cap": ("Очков практики ученику в день, не больше", "int:20:1000"),
 }
 WEEKDAY_FULL = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"]
 

@@ -378,7 +378,9 @@ def set_student_field(con, actor: int, student_id: int, field: str, value) -> No
 
 
 def archive_student(con, actor: int, student_id: int, on_date: date) -> None:
-    con.execute("UPDATE students SET active = 0 WHERE id = ?", (student_id,))
+    # ученик в архиве теряет доступ к кабинету: связь с Telegram и приглашение удаляются
+    con.execute("UPDATE students SET active = 0, tg_id = NULL, invite_code = NULL, invite_at = NULL "
+                "WHERE id = ?", (student_id,))
     con.execute("UPDATE enrollments SET date_to = ? WHERE student_id = ? AND date_to IS NULL",
                 (on_date.isoformat(), student_id))
     con.execute("UPDATE student_stage SET status = 'left' WHERE student_id = ? AND status = 'current'",
@@ -395,3 +397,94 @@ def short_name(full_name: str) -> str:
     if len(parts) < 2:
         return full_name
     return f"{parts[0]} {parts[1][0]}."
+
+
+def unenroll(con, actor: int, student_id: int, group_id: int, on_date: date) -> bool:
+    """Убрать ученика из группы (история сохраняется: запись закрывается датой)."""
+    cur = con.execute("UPDATE enrollments SET date_to = ? WHERE student_id = ? AND group_id = ? "
+                      "AND date_to IS NULL", (on_date.isoformat(), student_id, group_id))
+    if cur.rowcount:
+        audit(con, actor, "unenroll", f"student:{student_id}", f"group={group_id}")
+    return cur.rowcount > 0
+
+
+def active_student_groups(con, student_id: int) -> list[Row]:
+    return [g for g in student_groups(con, student_id) if g["active"]]
+
+
+# ---------------------------------------------------------------- менеджер центра
+
+def manager_id(con) -> int | None:
+    value = get_setting(con, "manager_tg_id").strip()
+    return int(value) if value.lstrip("-").isdigit() else None
+
+
+def set_manager(con, actor: int, tg_id: int | None, name: str = "") -> None:
+    set_setting(con, actor, "manager_tg_id", str(tg_id) if tg_id else "")
+    set_setting(con, actor, "manager_name", " ".join(name.split())[:60] if tg_id else "")
+
+
+def admin_ids(con, conf) -> list[int]:
+    """Кому идут сообщения руководителю: владелец и менеджер (если назначен)."""
+    out = [conf.owner_id] if conf is not None and conf.owner_id else []
+    mid = manager_id(con)
+    if mid and mid not in out:
+        out.append(mid)
+    return out
+
+
+# ---------------------------------------------------------------- ученик в боте
+
+INVITE_DAYS = 14   # сколько дней действует приглашение
+
+
+def student_by_tg(con, tg_id: int) -> Row | None:
+    return con.execute("SELECT * FROM students WHERE tg_id = ? AND active = 1", (tg_id,)).fetchone()
+
+
+def students_app_on(con) -> bool:
+    return get_setting(con, "students_app_on", "1") == "1"
+
+
+def make_invite(con, actor: int, student_id: int) -> str:
+    """Новое одноразовое приглашение ученику (прежнее перестаёт действовать)."""
+    import secrets
+    while True:
+        code = secrets.token_urlsafe(9).replace("-", "x").replace("_", "y")[:12]
+        if not con.execute("SELECT 1 FROM students WHERE invite_code = ?", (code,)).fetchone():
+            break
+    con.execute("UPDATE students SET invite_code = ?, invite_at = datetime('now') WHERE id = ?", (code, student_id))
+    audit(con, actor, "student_invite", f"student:{student_id}")
+    return code
+
+
+def invite_link(con, code: str) -> str:
+    name = get_setting(con, "bot_username").lstrip("@")
+    return f"https://t.me/{name}?start=s_{code}" if name else f"/start s_{code}"
+
+
+def link_student(con, code: str, tg_id: int) -> tuple[str, Row | None]:
+    """Подключение ученика по приглашению. Возвращает (итог, ученик):
+    ok — подключён; bad — нет такого кода или он устарел; taken — этот Telegram уже у другого ученика;
+    off — кабинет ученика выключен владельцем.
+    """
+    if not students_app_on(con):
+        return "off", None
+    row = con.execute(
+        "SELECT * FROM students WHERE invite_code = ? AND active = 1 "
+        "AND invite_at >= datetime('now', ?)", (code, f"-{INVITE_DAYS} days")).fetchone()
+    if row is None:
+        return "bad", None
+    other = student_by_tg(con, tg_id)
+    if other is not None and other["id"] != row["id"]:
+        return "taken", other
+    con.execute("UPDATE students SET tg_id = ?, linked_at = datetime('now'), invite_code = NULL, invite_at = NULL "
+                "WHERE id = ?", (tg_id, row["id"]))
+    audit(con, tg_id, "student_linked", f"student:{row['id']}")
+    return "ok", student(con, row["id"])
+
+
+def unlink_student(con, actor: int, student_id: int) -> None:
+    con.execute("UPDATE students SET tg_id = NULL, linked_at = NULL, invite_code = NULL, invite_at = NULL "
+                "WHERE id = ?", (student_id,))
+    audit(con, actor, "student_unlinked", f"student:{student_id}")

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Формы учебного центра</title>
+  <title>Приложения учебного центра</title>
   <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
   <link rel="alternate icon" href="./assets/logo-32.png" type="image/png">
   <link rel="apple-touch-icon" href="./assets/logo-180.png">
@@ -16,19 +16,24 @@
     <source srcset="assets/logo-dark.svg" media="(prefers-color-scheme: dark)">
     <img src="assets/logo.svg" alt="" width="96" height="96">
   </picture>
-  <h1>Формы учебного центра</h1>
-  <p class="hint">Настоящие формы открываются только кнопками в чате Telegram-бота.
-    Ниже — демо на выдуманных данных: можно посмотреть, как выглядит форма. Сохранить из демо нельзя.</p>
-  <h2>Демо</h2>
-  <a class="choice" href="app/?demo"><span class="grow">📱 Журнал группы — приложение учителя</span></a>
-  <a class="choice" href="app/?demo&amp;lang=uz"><span class="grow">📱 Guruh jurnali (oʻzbekcha)</span></a>
-  <a class="choice" href="owner/?demo"><span class="grow">📊 Панель центра — приложение владельца</span></a>
+  <h1>Приложения учебного центра</h1>
+  <p class="hint">Настоящие приложения открываются только кнопками в чате Telegram-бота — с данными именно этого человека.
+    Ниже — демо на выдуманных данных. Сохранить из демо нельзя.</p>
+  <h2>Учителю</h2>
+  <a class="choice" href="app/?demo"><span class="grow">Журнал группы<span class="sub">отчёты, навыки, домашние задания, ученики группы</span></span></a>
+  <a class="choice" href="app/?demo&amp;lang=uz"><span class="grow">Guruh jurnali<span class="sub">oʻzbekcha</span></span></a>
+  <h2>Руководителю</h2>
+  <a class="choice" href="owner/?demo"><span class="grow">Панель центра<span class="sub">итоги недели, учителя, группы, станции</span></span></a>
+  <a class="choice" href="owner/?demo&amp;view=students"><span class="grow">Ученики центра<span class="sub">все ученики: группы, станции, кабинет, архив</span></span></a>
+  <h2>Ученику</h2>
+  <a class="choice" href="student/?demo"><span class="grow">Кабинет ученика<span class="sub">ранг, задания, практика, прогресс</span></span></a>
+  <a class="choice" href="student/?demo&amp;lang=uz"><span class="grow">Oʻquvchi kabineti<span class="sub">oʻzbekcha</span></span></a>
   <h2>Отдельные формы</h2>
-  <a class="choice" href="forms/attendance.html?demo"><span class="grow">✅ Посещаемость</span></a>
-  <a class="choice" href="forms/weekly.html?demo"><span class="grow">📝 Недельный отчёт</span></a>
-  <a class="choice" href="forms/weekly.html?demo&amp;lang=uz"><span class="grow">📝 Haftalik hisobot (oʻzbekcha)</span></a>
-  <a class="choice" href="forms/exam.html?demo"><span class="grow">🎓 Экзамен</span></a>
-  <a class="choice" href="forms/topic.html?demo"><span class="grow">📚 Тема урока</span></a>
+  <a class="choice" href="forms/attendance.html?demo"><span class="grow">Посещаемость</span></a>
+  <a class="choice" href="forms/weekly.html?demo"><span class="grow">Недельный отчёт</span></a>
+  <a class="choice" href="forms/weekly.html?demo&amp;lang=uz"><span class="grow">Haftalik hisobot</span></a>
+  <a class="choice" href="forms/exam.html?demo"><span class="grow">Экзамен</span></a>
+  <a class="choice" href="forms/topic.html?demo"><span class="grow">Тема урока</span></a>
 </main>
 <script>
   if (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches)

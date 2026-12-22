@@ -128,11 +128,13 @@ async def stations_button(cb: CallbackQuery, callback_data: TS, bot: Bot, con, c
                 moved = repo.move_group_station(con, cb.from_user.id, g["id"], target["id"], today)
             text = t("stations_done_group", lang, group=g["name"], new=_name(target, lang), n=len(moved))
             log.info("Учитель %s перевёл группу %s на станцию %s", cb.from_user.id, g["id"], target["id"])
-            if conf.owner_id and conf.owner_id != cb.from_user.id:
+            for admin in repo.admin_ids(con, conf):
+                if admin == cb.from_user.id:
+                    continue
                 try:
-                    await bot.send_message(conf.owner_id, f"ℹ️ Учитель {teacher['name']} перевёл группу {g['name']} "
-                                                          f"со станции {_name(old, 'ru')} на {target['name_ru']} "
-                                                          f"(учеников: {len(moved)}).")
+                    await bot.send_message(admin, f"ℹ️ Учитель {teacher['name']} перевёл группу {g['name']} "
+                                                  f"со станции {_name(old, 'ru')} на {target['name_ru']} "
+                                                  f"(учеников: {len(moved)}).")
                 except TelegramAPIError:
                     pass
         from bot import forms

@@ -8,7 +8,7 @@ import pyzipper
 import pytest
 
 from bot import backup, db, repo, scheduler, summary, tools
-from tests.conftest import ACTOR, FakeSession, make_group, make_teacher
+from tests.conftest import ACTOR, FakeSession, legacy_questions, make_group, make_teacher
 
 PASSWORD = "Тестовый-пароль-123"
 
@@ -114,6 +114,7 @@ def test_summary_text_flags_inflation(con):
     t2 = make_teacher(con, 600002, "Учитель Добрый")
     g1, g2 = make_group(con, "10-А", teacher_id=t1), make_group(con, "11-Б", teacher_id=t2)
     w = dt.date(2026, 11, 16)
+    legacy_questions(con)
     qids = [q["id"] for q in reports.questions_for(con, "en")]
     for i in range(5):
         a = repo.add_student(con, ACTOR, f"Ученик{i} Первый", "ru", True, g1, w)

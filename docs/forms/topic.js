@@ -15,7 +15,7 @@
     var top = el("div", "topbar");
     var title = el("div", "grow");
     title.appendChild(el("h1", "", t("topic")));
-    title.appendChild(el("span", "group-chip", "👥 " + data.g));
+    title.appendChild(el("span", "group-chip", data.g));
     top.appendChild(title);
     app.appendChild(top);
     if (SB.demoMode) app.appendChild(el("p", "hint", t("demo")));

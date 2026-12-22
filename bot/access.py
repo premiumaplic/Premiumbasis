@@ -1,4 +1,4 @@
-"""Кто есть кто: владелец, учитель или посторонний. Плюс ограничение частоты сообщений.
+"""Кто есть кто: владелец, менеджер, учитель, ученик или посторонний. Плюс ограничение частоты сообщений.
 
 Проверка идёт на КАЖДОМ сообщении, нажатии кнопки и данных формы.
 Посторонним бот не показывает никаких данных — только их Telegram ID.
@@ -44,6 +44,12 @@ def is_command(message: Message, name: str) -> bool:
     return bool(text) and text.split()[0].split("@")[0].lower() == f"/{name}"
 
 
+def is_invite(message: Message) -> bool:
+    """/start s_<код> — ученик открыл ссылку-приглашение."""
+    parts = (message.text or "").strip().split()
+    return len(parts) == 2 and parts[0].split("@")[0].lower() == "/start" and parts[1].startswith("s_")
+
+
 class AccessMiddleware(BaseMiddleware):
     def __init__(self, conf, con):
         self.conf = conf
@@ -64,16 +70,25 @@ class AccessMiddleware(BaseMiddleware):
         if not self.limiter.allow(user.id, repo.get_int(self.con, "rate_limit_per_min", 30)):
             return None
 
-        is_owner = self.conf.owner_id is not None and user.id == self.conf.owner_id
+        real_owner = self.conf.owner_id is not None and user.id == self.conf.owner_id
+        manager = repo.manager_id(self.con)
+        is_manager = not real_owner and manager is not None and user.id == manager
+        # менеджер центра работает с меню и панелью наравне с владельцем (is_owner),
+        # но назначать менеджера может только сам владелец (real_owner)
+        is_owner = real_owner or is_manager
         teacher = repo.teacher_by_tg(self.con, user.id)
         if teacher is not None and not teacher["active"]:
             teacher = None
-        data.update(con=self.con, conf=self.conf, is_owner=is_owner, teacher=teacher,
-                    lang=teacher["lang"] if teacher else "ru")
+        student = None
+        if not is_owner and teacher is None:
+            student = repo.student_by_tg(self.con, user.id)
+        lang = teacher["lang"] if teacher else ("uz" if student is not None and student["card_lang"] == "uz" else "ru")
+        data.update(con=self.con, conf=self.conf, is_owner=is_owner, real_owner=real_owner, is_manager=is_manager,
+                    teacher=teacher, student=student, lang=lang)
 
-        if is_owner or teacher is not None:
+        if is_owner or teacher is not None or student is not None:
             return await handler(event, data)
-        if isinstance(event, Message) and is_command(event, "myid"):
+        if isinstance(event, Message) and (is_command(event, "myid") or is_invite(event)):
             return await handler(event, data)
         log.info("Отказано в доступе: %s", user.id)
         if isinstance(event, Message):
@@ -93,3 +108,15 @@ class OwnerOnly:
 class TeacherOnly:
     async def __call__(self, event, teacher=None) -> bool:
         return teacher is not None
+
+
+class StudentOnly:
+    async def __call__(self, event, student=None) -> bool:
+        return student is not None
+
+
+class RealOwnerOnly:
+    """Только сам владелец (не менеджер): назначение менеджера."""
+
+    async def __call__(self, event, real_owner: bool = False) -> bool:
+        return real_owner

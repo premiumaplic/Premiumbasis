@@ -33,12 +33,13 @@ def send(con, teacher, payload, sent_at=NOW):
 
 
 def qids(con, g):
-    return [q["id"] for q in reports.questions_for(con, g["subject"])]
+    return [q["id"] for q in reports.questions_for_group(con, g)]
 
 
 def code(six: str) -> str:
-    """Ответы на 6 обязательных вопросов английского -> строка формы (аудирование, чтение, письмо пропущены)."""
-    return six[:5] + "---" + six[5:]
+    """Шесть ответов в старом порядке (домашка, работа на уроке, слова, грамматика, говорение, дисциплина)
+    -> строка формы группы A1 версии 3: домашка, слова, грамматика, говорение."""
+    return six[0] + six[2] + six[3] + six[4]
 
 
 # ---------------------------------------------------------------- посещаемость
@@ -123,14 +124,14 @@ def test_weekly_saved_and_left_list(con):
     assert "Ещё не заполнены (1)" in res.text
     saved = reports.reports_for_weeks(con, g["id"], [MONDAY])
     assert saved[sids[0]]["2026-11-16"]["comment"] == "Молодец!"
-    assert list(saved[sids[0]]["2026-11-16"]["answers"].values()) == [3, 2, 1, 0, 2, 3]
+    assert list(saved[sids[0]]["2026-11-16"]["answers"].values()) == [3, 1, 0, 2]
     # повтор с пустым комментарием не стирает прежний и не плодит отчёты
     send(con, teacher, {"t": "wk", "g": g["id"], "w": "2026-11-16", "q": qids(con, g),
                         "r": [[sids[0], code("333333"), ""], [sids[2], code("111111"), ""]]})
     saved = reports.reports_for_weeks(con, g["id"], [MONDAY])
     assert saved[sids[0]]["2026-11-16"]["comment"] == "Молодец!"
     assert con.execute("SELECT count(*) FROM weekly_reports").fetchone()[0] == 3
-    assert con.execute("SELECT count(*) FROM weekly_answers").fetchone()[0] == 18
+    assert con.execute("SELECT count(*) FROM weekly_answers").fetchone()[0] == 12
 
 
 def test_weekly_checks(con):
@@ -140,7 +141,7 @@ def test_weekly_checks(con):
         ({"w": "2026-11-17", "q": q, "r": [[sids[0], code("000000"), ""]]}, "текущую или прошлую"),   # не понедельник
         ({"w": "2026-11-02", "q": q, "r": [[sids[0], code("000000"), ""]]}, "текущую или прошлую"),
         ({"w": "2026-11-16", "q": q[:-1], "r": [[sids[0], code("000000")[:-1], ""]]}, "вопросы недели изменились"),
-        ({"w": "2026-11-16", "q": q, "r": [[sids[0], code("000004"), ""]]}, "повреждены"),
+        ({"w": "2026-11-16", "q": q, "r": [[sids[0], "0004", ""]]}, "повреждены"),
         ({"w": "2026-11-16", "q": q, "r": [[sids[0], code("000000"), "ж" * 81]]}, "повреждены"),
     ]
     for extra, reason in cases:
@@ -150,10 +151,42 @@ def test_weekly_checks(con):
                                                "r": [[sids[0], code("000000"), ""]]}).text
 
 
+def test_questions_follow_the_station(con):
+    """Версия 3: три главных вопроса всегда; говорение — с Roundup (до B2 можно пропустить),
+    аудирование — с A2, чтение и письмо — с B1, на B2 и дальше обязательно всё."""
+    teacher, g, _ = setup(con, 1)
+
+    def view(stage):
+        gid = make_group(con, f"G-{stage}", teacher_id=teacher["id"], stage=stage)
+        return [(q["code"], q["optional"]) for q in reports.questions_for_group(con, repo.group(con, gid))]
+
+    main3 = [("homework", 0), ("words", 0), ("grammar", 0)]
+    assert view("starter") == main3
+    assert view("roundup1") == main3 + [("speaking", 1)]
+    assert view("a1") == main3 + [("speaking", 1)]
+    assert view("a2") == main3 + [("speaking", 1), ("listening", 0)]
+    assert view("b1") == main3 + [("speaking", 1), ("listening", 0), ("reading", 0), ("writing", 0)]
+    assert view("b2") == main3 + [("speaking", 0), ("listening", 0), ("reading", 0), ("writing", 0)]
+    assert view("ielts") == view("b2")
+    # арабский без станции: те же три главных, остальные — по желанию учителя
+    ar = make_group(con, "AR-1", subject="ar", teacher_id=teacher["id"], stage=None)
+    got = [(q["code"], q["optional"]) for q in reports.questions_for_group(con, repo.group(con, ar))]
+    assert got[:3] == main3 and all(opt for _, opt in got[3:])
+    # форма группы B1 требует ответ на чтение
+    b1 = repo.group(con, make_group(con, "B1-2", teacher_id=teacher["id"], stage="b1"))
+    sid = repo.add_student(con, ACTOR, "Новый Ученик", "ru", True, b1["id"], TODAY)
+    q = qids(con, b1)
+    assert len(q) == 7
+    assert "повреждены" in send(con, teacher, {"t": "wk", "g": b1["id"], "w": "2026-11-16", "q": q,
+                                                "r": [[sid, "3212-22", ""]]}).text
+    assert "Сохранено" in send(con, teacher, {"t": "wk", "g": b1["id"], "w": "2026-11-16", "q": q,
+                                               "r": [[sid, "321-222", ""]]}).text
+
+
 def test_math_has_its_own_questions(con):
     teacher, g, sids = setup(con, 1)
     math = make_group(con, "М-1", subject="math", teacher_id=teacher["id"], stage=None)
-    assert len(qids(con, repo.group(con, math))) == 7
+    assert len(qids(con, repo.group(con, math))) == 5   # «Работа на уроке» и «Дисциплина» выключены
     texts = [q["text_ru"] for q in reports.questions_for(con, "math")]
     assert "Решение задач" in texts and "Новые слова" not in texts
 
@@ -187,7 +220,7 @@ def test_payloads_fit_and_contain_minimum(con):
     assert payload["st"][0][1] == "Азиз К."                 # только имя и первая буква фамилии
     assert len(payload["st"]) == 20
     assert "Каримов" not in json.dumps(payload, ensure_ascii=False)
-    assert payload["a"][str(sids[0])]["1"] == "32102xxx3"  # прошлая неделя; x — вопрос пропущен
+    assert payload["a"][str(sids[0])]["1"] == "3102"       # прошлая неделя: домашка, слова, грамматика, говорение
     att = forms.attendance_payload(con, g, "ru", TODAY)
     assert att["h"]["2"] == "01230123012301230123"
     assert decode_param(url.split("#d=")[1])["wk"] == "2026-11-16"
@@ -195,10 +228,12 @@ def test_payloads_fit_and_contain_minimum(con):
 
 def test_big_group_is_split_into_parts(con):
     teacher, g, sids = setup(con, 20)
+    whole = forms.form_url("https://example.github.io/R/", "weekly", forms.weekly_payload(con, g, "ru", TODAY))
+    limit = len(whole) - 100
     urls = forms.split_urls("https://example.github.io/R/", "weekly",
                             lambda chunk: forms.weekly_payload(con, g, "ru", TODAY, chunk),
-                            repo.group_students(con, g["id"]), 1600)
-    assert len(urls) >= 2 and all(len(u) <= 1600 for u in urls)
+                            repo.group_students(con, g["id"]), limit)
+    assert len(urls) >= 2 and all(len(u) <= limit for u in urls)
     parts = [decode_param(u.split("#d=")[1]) for u in urls]
     assert sum(len(p["st"]) for p in parts) == 20 and parts[0]["part"] == [1, len(urls)]
 
@@ -227,24 +262,23 @@ def test_hub_payload_fits_and_is_minimal(con):
     assert "Каримов" not in json.dumps(data, ensure_ascii=False)
     assert data["ex"]["sn"] == "Курс A1" and data["stg"][0][1] == "Starter"
     assert data["stg"][0][2] == "Для детей" and data["att"]["today"] == "2026-11-20"
-    assert data["st"][0][5] == "-------6"            # уровень по неделям (0…9): только текущая
+    assert data["st"][0][5] == "-------4"            # уровень по неделям (0…9): только текущая
     assert data["wkn"] == 12 or data["wkt"] == 8
 
 
 def test_optional_questions_and_star(con):
     teacher, g, sids = setup(con, 2)
     q = qids(con, g)
-    # обязательный вопрос пропустить нельзя, необязательный — можно
-    bad = "-" + code("21023")
+    # обязательный вопрос (домашка) пропустить нельзя, говорение на A1 — можно
     assert "повреждены" in send(con, teacher, {"t": "wk", "g": g["id"], "w": "2026-11-16", "q": q,
-                                                "r": [[sids[0], bad, ""]]}).text
-    full = "321023210"[:len(q)]
+                                                "r": [[sids[0], "-023", ""]]}).text
+    full = "3210"
     res = send(con, teacher, {"t": "wk", "g": g["id"], "w": "2026-11-16", "q": q,
-                              "r": [[sids[0], full, "", 1], [sids[1], code("111111"), "", 0]]})
+                              "r": [[sids[0], full, "", 1], [sids[1], "111-", "", 0]]})
     assert "Сохранено" in res.text
     saved = reports.reports_for_weeks(con, g["id"], [MONDAY])
     assert saved[sids[0]]["2026-11-16"]["star"] and not saved[sids[1]]["2026-11-16"]["star"]
-    assert len(saved[sids[0]]["2026-11-16"]["answers"]) == 9 and len(saved[sids[1]]["2026-11-16"]["answers"]) == 6
+    assert len(saved[sids[0]]["2026-11-16"]["answers"]) == 4 and len(saved[sids[1]]["2026-11-16"]["answers"]) == 3
     assert forms.weekly_payload(con, g, "ru", TODAY)["sr"] == {"0": [sids[0]]}
     for star in (2, True, "1"):
         assert "повреждены" in send(con, teacher, {"t": "wk", "g": g["id"], "w": "2026-11-16", "q": q,

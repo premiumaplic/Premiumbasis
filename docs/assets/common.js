@@ -284,7 +284,7 @@
       noData: "Откройте форму кнопкой в чате бота.",
       demo: "Демо: все имена выдуманы",
       exam: "Экзамен", decision: "Решение по станции", passScore: "Проходной балл: {p} из {m}",
-      scoresUnset: "Владелец ещё не задал проходной и максимальный балл для этой станции. Попросите его: меню → 🎯 Баллы экзаменов.",
+      scoresUnset: "Владелец ещё не задал проходной и максимальный балл для этой станции. Попросите его: меню → «Баллы экзаменов».",
       moves: "Переходит", repeat: "Повтор", stays: "Остаётся", changeDecision: "Изменить решение",
       reason: "Причина (обязательно)", reasonPh: "Почему решение отличается от балла",
       otherStage: "на другой станции", path: "Путь после B2", later: "Позже",
@@ -296,9 +296,9 @@
       noHints: "подсказок нет", hintsN: "{n} шт.", cardsSub: "готово {k} из {n}", stationsSub: "перевести",
       footer: "Данные уходят боту, когда вы нажимаете «Сохранить» внизу. Ответ бот пришлёт в чат.",
       closeMarked: "Закрыть отмеченные · {n}", markToClose: "Отметьте подсказки, которые уже решены",
-      hintsEmpty: "По группе подсказок нет 👍", why: "Почему",
+      hintsEmpty: "По группе подсказок нет", why: "Почему",
       wholeGroup: "Вся группа", groupNow: "сейчас: {s}", pickStation: "На какую станцию?",
-      moveConfirm: "{who}: {from} ➜ {to}", move: "Перевести", skippedNote: "Пропущенные станции не появятся на карте ученика.",
+      moveConfirm: "{who}: {from} → {to}", move: "Перевести", skippedNote: "Пропущенные станции не появятся на карте ученика.",
       examRestart: "Экзамены новой станции — каждые 2 месяца с сегодняшнего дня.",
       cardsText: "Бот пришлёт в чат по картинке на каждого ученика, у которого есть отчёт за эту неделю и отметка о согласии родителя. Перешлите каждую карточку родителю.",
       cardsReady: "Готово к отправке", cardsNoReport: "Нет отчёта за неделю", cardsNoConsent: "Нет согласия родителя",
@@ -344,9 +344,9 @@
       noHints: "maslahat yoʻq", hintsN: "{n} ta", cardsSub: "{n} tadan {k} tayyor", stationsSub: "oʻtkazish",
       footer: "Pastdagi «Saqlash» bosilganda maʼlumotlar botga ketadi. Javobni bot chatga yuboradi.",
       closeMarked: "Belgilanganlarni yopish · {n}", markToClose: "Hal boʻlgan maslahatlarni belgilang",
-      hintsEmpty: "Guruh boʻyicha maslahatlar yoʻq 👍", why: "Sababi",
+      hintsEmpty: "Guruh boʻyicha maslahatlar yoʻq", why: "Sababi",
       wholeGroup: "Butun guruh", groupNow: "hozir: {s}", pickStation: "Qaysi bosqichga?",
-      moveConfirm: "{who}: {from} ➜ {to}", move: "Oʻtkazish", skippedNote: "Oʻtkazib yuborilgan bosqichlar xaritada koʻrinmaydi.",
+      moveConfirm: "{who}: {from} → {to}", move: "Oʻtkazish", skippedNote: "Oʻtkazib yuborilgan bosqichlar xaritada koʻrinmaydi.",
       examRestart: "Yangi bosqich imtihonlari — bugundan boshlab har 2 oyda.",
       cardsText: "Bot shu hafta hisoboti va ota-ona roziligi bor har bir oʻquvchi uchun chatga rasm yuboradi. Har bir kartani ota-onaga yuboring.",
       cardsReady: "Yuborishga tayyor", cardsNoReport: "Hafta hisoboti yoʻq", cardsNoConsent: "Ota-ona roziligi yoʻq",
@@ -479,7 +479,8 @@
   }
 
   // цвета аватаров: белая буква читается (контраст не ниже 3:1 для крупного текста)
-  var AVATAR_COLORS = ["#c46a1f", "#2f8a5a", "#2f73b0", "#7651b8", "#b94c3d", "#9a7414", "#24807a", "#a84a78"];
+  // цвета изразцов: лазурит, бирюза, охра, марена, фиолет, сланец (белая буква читается на каждом)
+  var AVATAR_COLORS = ["#2b44a6", "#14776c", "#946510", "#a83a30", "#5b4aa3", "#4a5a78", "#0f6670", "#a5520d"];
   function avatar(name, id) {
     var el = document.createElement("span");
     el.className = "avatar";
@@ -758,27 +759,61 @@
     return box;
   }
 
-  // Заставка при входе: знак собирается (шестиугольники, фигура, шапочка, галстук) и уходит.
-  // Полная версия — один раз в день, дальше короткая (полсекунды). Нажатие — пропустить.
-  // При «Уменьшить движение» заставки нет.
-  function splash(caption) {
+  // Розетка-гирих за знаком центра: два шестиугольника, шестиконечная звезда и круг (тонкие линии)
+  function rosette() {
+    var s = svg("svg", { viewBox: "-100 -100 200 200", "class": "splash-rosette", "aria-hidden": "true" });
+    var poly = function (r, turn, step) {
+      var pts = [];
+      for (var k = 0; k < 6; k++) {
+        var a = (turn + k * 60 * step) * Math.PI / 180 - Math.PI / 2;
+        pts.push((r * Math.cos(a)).toFixed(1) + "," + (r * Math.sin(a)).toFixed(1));
+      }
+      return "M" + pts.join("L") + "Z";
+    };
+    var lines = [
+      { d: "M0,-96A96,96 0 1,1 0,96A96,96 0 1,1 0,-96", c: "r-circle" },
+      { d: poly(88, 0, 1), c: "r-hex" },
+      { d: poly(88, 30, 1), c: "r-hex r-2" },
+      { d: poly(88, 0, 2), c: "r-star" },
+      { d: poly(88, 60, 2), c: "r-star r-2" },
+      { d: poly(44, 30, 1), c: "r-inner" }
+    ];
+    lines.forEach(function (x) { s.appendChild(svg("path", { d: x.d, "class": x.c, pathLength: "1" })); });
+    return s;
+  }
+
+  // Заставка при входе: тонкая розетка-гирих прорисовывается, внутри собирается знак центра
+  // (шестиугольники, фигура, шапочка), под ним — название центра; потом заставка уходит вверх,
+  // а экран приложения проявляется. Полная версия — раз в день (1,6 с), дальше короткая (0,5 с).
+  // Нажатие — пропустить. При «Уменьшить движение» заставки нет.
+  function splash(caption, sub) {
     if (reduced || document.querySelector(".splash")) return;
     var today = SB.localDate(), full = false;
     try { full = localStorage.getItem("sb:splash") !== today; localStorage.setItem("sb:splash", today); }
     catch (e) { full = true; }
     var box = el("div", "splash" + (full ? "" : " quick"));
-    box.appendChild(logo("splash-logo"));
-    if (caption && full) box.appendChild(el("div", "splash-cap", caption));
+    var mark = el("div", "splash-mark");
+    mark.appendChild(rosette());
+    mark.appendChild(logo("splash-logo"));
+    box.appendChild(mark);
+    if (caption && full) {
+      box.appendChild(el("div", "splash-cap", caption));
+      if (sub) box.appendChild(el("div", "splash-sub", sub));
+    }
     document.body.appendChild(box);
+    document.documentElement.classList.add("booting");
     var gone = false;
     var hide = function () {
       if (gone) return;
       gone = true;
       box.classList.add("out");
-      setTimeout(function () { box.remove(); }, 320);
+      document.documentElement.classList.remove("booting");
+      document.documentElement.classList.add("revealed");
+      setTimeout(function () { box.remove(); }, 520);
+      setTimeout(function () { document.documentElement.classList.remove("revealed"); }, 1200);
     };
     box.addEventListener("click", hide);
-    setTimeout(hide, full ? 1500 : 520);
+    setTimeout(hide, full ? 1650 : 520);
   }
 
   // ---------------------------------------------------------------- движение

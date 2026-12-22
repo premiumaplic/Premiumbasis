@@ -51,10 +51,12 @@ async def tick(bot: Bot, con, conf, now: datetime | None = None) -> None:
     if week and conf.owner_id:
         repo.set_setting(con, SYSTEM, "summary_last_week", week, quiet=True)
         from datetime import date
-        try:
-            await bot.send_message(conf.owner_id, summary.text(con, date.fromisoformat(week)))
-        except TelegramAPIError as e:
-            log.warning("Сводка не доставлена: %s", type(e).__name__)
+        text = summary.text(con, date.fromisoformat(week))
+        for admin in repo.admin_ids(con, conf):     # владелец и менеджер
+            try:
+                await bot.send_message(admin, text)
+            except TelegramAPIError as e:
+                log.warning("Сводка не доставлена: %s", type(e).__name__)
 
     if backup_due(con, now):
         repo.set_setting(con, SYSTEM, "backup_last", local.replace(tzinfo=None).isoformat(timespec="seconds"),
