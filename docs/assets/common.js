@@ -1,6 +1,8 @@
 /*
- * Общие функции для всех форм.
- * Никаких сетевых запросов: данные приходят в ссылке, уходят через sendData.
+ * Общие функции для всех приложений и форм.
+ * Версия 3.1: если приложение открыто кнопкой «Приложение» (в адресе ?api=…), данные приходят
+ * от бота по HTTPS (через туннель) и уходят туда же — приложение не закрывается.
+ * Иначе — как раньше: данные в ссылке, отправка через sendData (Telegram закрывает окно).
  */
 (function () {
   "use strict";
@@ -280,6 +282,11 @@
       current: "Сейчас", noTopic: "тема не указана", chooseUnit: "Юнит из книги", ownTopic: "Своя тема",
       topicPlaceholder: "Например: Present Simple, неправильные глаголы",
       notInTelegram: "Это просмотр формы. Сохранять можно только из Telegram.",
+      apiSaving: "Сохраняю…", apiSaved: "Сохранено", apiRejected: "Не сохранено", apiLoading: "Загрузка…",
+      apiOffline: "Нет связи с ботом. Компьютер центра выключен или нет интернета.",
+      apiQueued: "Нет связи с ботом — сохранено на телефоне. Отправится само, когда бот будет в сети.",
+      apiCached: "Показаны данные с прошлого открытия.", apiRetry: "Повторить", apiReopen: "Откройте приложение заново кнопкой в чате с ботом.",
+      apiSent: "Отправлено боту: {n}",
       broken: "Данные в ссылке повреждены. Откройте форму кнопкой в чате бота.",
       noData: "Откройте форму кнопкой в чате бота.",
       demo: "Демо: все имена выдуманы",
@@ -328,6 +335,11 @@
       current: "Hozir", noTopic: "mavzu koʻrsatilmagan", chooseUnit: "Kitobdan unit", ownTopic: "Oʻz mavzusi",
       topicPlaceholder: "Masalan: Present Simple, notoʻgʻri feʼllar",
       notInTelegram: "Bu shaklni koʻrish. Faqat Telegram orqali saqlash mumkin.",
+      apiSaving: "Saqlanmoqda…", apiSaved: "Saqlandi", apiRejected: "Saqlanmadi", apiLoading: "Yuklanmoqda…",
+      apiOffline: "Bot bilan aloqa yoʻq. Markaz kompyuteri oʻchiq yoki internet yoʻq.",
+      apiQueued: "Bot bilan aloqa yoʻq — telefonda saqlandi. Bot ishga tushganda oʻzi yuboriladi.",
+      apiCached: "Oldingi ochilishdagi maʼlumotlar koʻrsatilmoqda.", apiRetry: "Qayta urinish", apiReopen: "Ilovani bot chatidagi tugma orqali qayta oching.",
+      apiSent: "Botga yuborildi: {n}",
       broken: "Havoladagi maʼlumotlar buzilgan. Shaklni bot chatidagi tugma orqali oching.",
       noData: "Shaklni bot chatidagi tugma orqali oching.",
       demo: "Demo: barcha ismlar oʻylab topilgan",
@@ -433,8 +445,138 @@
     if (handler) tg.BackButton.show(); else tg.BackButton.hide();
   }
 
+  // ---------------------------------------------------------------- API бота (версия 3.1)
+  // Приложение открыто кнопкой «Приложение» (адрес бота — в параметре ?api=): данные приходят
+  // и уходят по HTTPS через туннель, а приложение НЕ закрывается после сохранения.
+  var API = (function () {
+    var m = /[?&]api=([^&#]+)/.exec(location.search), v = m ? decodeURIComponent(m[1]) : null;
+    try { if (v) sessionStorage.setItem("sb:api", v); else v = sessionStorage.getItem("sb:api"); } catch (e) { /* нет хранилища */ }
+    if (v && (/^https:\/\/[a-z0-9.-]+$/i.test(v) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(v))) return v;
+    return null;
+  })();
+  var reloader = null, outboxBusy = false;
+
+  function initData() { var w = tgo(); return (w && w.initData) || ""; }
+
+  function api(method, path, body) {
+    var opts = { method: method, headers: { "X-Init-Data": initData() }, credentials: "omit", cache: "no-store" };
+    if (body !== undefined) { opts.headers["Content-Type"] = "text/plain"; opts.body = typeof body === "string" ? body : JSON.stringify(body); }
+    var ctrl = window.AbortController ? new AbortController() : null;
+    if (ctrl) { opts.signal = ctrl.signal; setTimeout(function () { ctrl.abort(); }, 20000); }
+    return fetch(API + path, opts).then(function (r) {
+      return r.json().catch(function () { return { ok: false, text: "" }; }).then(function (data) {
+        data = data || {};
+        data.status = r.status;
+        if (r.status === 401) { data.text = data.text || t("apiReopen"); }
+        return data;
+      });
+    });
+  }
+  function apiView(name, params) {
+    var q = params ? "?" + Object.keys(params).map(function (k) { return k + "=" + encodeURIComponent(params[k]); }).join("&") : "";
+    return api("GET", "/api/view/" + name + q).then(function (data) {
+      if (!data.ok) { var e = new Error(data.text || "view"); e.data = data; throw e; }
+      try { localStorage.setItem("sb:cache:" + name + q, JSON.stringify(data)); } catch (e) { /* мало места */ }
+      return data;
+    });
+  }
+  function cachedView(name, params) {
+    var q = params ? "?" + Object.keys(params).map(function (k) { return k + "=" + encodeURIComponent(params[k]); }).join("&") : "";
+    try { return JSON.parse(localStorage.getItem("sb:cache:" + name + q) || "null"); } catch (e) { return null; }
+  }
+
+  // Очередь неотправленного (нет связи с ботом): уходит сама при следующей удачной загрузке
+  function outbox() { try { return JSON.parse(localStorage.getItem("sb:outbox") || "[]"); } catch (e) { return []; } }
+  function setOutbox(list) { try { localStorage.setItem("sb:outbox", JSON.stringify(list.slice(-30))); } catch (e) { /* ничего */ } }
+  function flushOutbox() {
+    var list = outbox();
+    if (!API || !list.length || outboxBusy) return;
+    outboxBusy = true;
+    var sent = 0;
+    var next = function () {
+      if (!list.length) { outboxBusy = false; setOutbox([]); if (sent) notice(true, t("apiSent", { n: sent }), ""); return; }
+      api("POST", "/api/send", list[0]).then(function () { list.shift(); sent++; setOutbox(list); next(); })
+        .catch(function () { outboxBusy = false; });
+    };
+    next();
+  }
+
+  // Ответ бота — плашка сверху, как уведомление в iOS: заголовок и текст, нажатие — закрыть
+  var noticeTimer = null;
+  function notice(ok, title, text) {
+    var old = document.querySelector(".notice");
+    if (old) old.remove();
+    var box = el("div", "notice " + (ok ? "is-ok" : "is-bad"));
+    box.setAttribute("role", "status");
+    var ic = el("span", "notice-ic");
+    ic.appendChild(icon(ok ? "check" : "alert"));
+    box.appendChild(ic);
+    var body = el("div", "notice-body");
+    body.appendChild(el("b", "", title));
+    if (text) body.appendChild(el("span", "", text));
+    box.appendChild(body);
+    document.body.appendChild(box);
+    requestAnimationFrame(function () { box.classList.add("in"); });
+    var hide = function () { box.classList.remove("in"); setTimeout(function () { box.remove(); }, 400); };
+    box.addEventListener("click", hide);
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(hide, text && text.length > 90 ? 7000 : 4200);
+  }
+
+  // Индикатор «Сохраняю…» (как системный в iOS)
+  function hud(on) {
+    var old = document.querySelector(".hud");
+    if (!on) { if (old) { old.classList.add("out"); setTimeout(function () { old.remove(); }, 250); } return; }
+    if (old) return;
+    var box = el("div", "hud");
+    box.appendChild(spinner());
+    box.appendChild(el("span", "", t("apiSaving")));
+    document.body.appendChild(box);
+  }
+  function spinner(cls) {
+    var s = el("span", "spinner" + (cls ? " " + cls : ""));
+    for (var i = 0; i < 8; i++) s.appendChild(el("i"));
+    return s;
+  }
+
+  function closeSheets() {
+    Array.prototype.forEach.call(document.querySelectorAll(".bsheet, .bsheet-back"), function (n) { n.remove(); });
+  }
+
+  function apiSend(payload) {
+    var text = JSON.stringify(payload);
+    hud(true);
+    var main = tgo() && inTg() && tgo().MainButton;
+    try { if (main && main.isVisible) main.showProgress(false); } catch (e) { /* старый Telegram */ }
+    api("POST", "/api/send", text).then(function (res) {
+      hud(false);
+      try { if (main) main.hideProgress(); } catch (e) { /* ничего */ }
+      haptic(res.ok ? "success" : "error");
+      var lines = (res.text || "").split("\n");
+      notice(!!res.ok, res.ok ? (lines[0] || t("apiSaved")) : t("apiRejected"), res.ok ? lines.slice(1).join("\n") : res.text);
+      if (res.invites && res.invites.length && navigator.clipboard) {
+        try { navigator.clipboard.writeText(res.invites.map(function (x) { return x[0] + ": " + x[1]; }).join("\n")); } catch (e) { /* ничего */ }
+      }
+      if (res.ok) refresh();
+    }).catch(function () {
+      hud(false);
+      try { if (main) main.hideProgress(); } catch (e) { /* ничего */ }
+      var list = outbox(); list.push(text); setOutbox(list);
+      haptic("warning");
+      notice(false, t("apiQueued"), "");
+    });
+    return true;
+  }
+
+  // Перезагрузить данные экрана после сохранения (приложение остаётся открытым)
+  function refresh() {
+    closeSheets();
+    if (reloader) reloader();
+  }
+
   function send(payload) {
     var text = JSON.stringify(payload);
+    if (API) return apiSend(payload);
     if (SB.byteSize(text) > SB.SEND_LIMIT) throw new Error("too big");
     if (!inTg()) {
       toast(t("notInTelegram"), true);
@@ -497,7 +639,37 @@
   }
 
   // Загрузка данных формы: из ссылки (#d=...) или демо-данные (?demo)
-  function load(demoData, onReady) {
+  function loadApi(opts, onReady) {
+    var main = document.querySelector("main");
+    var first = !main.firstChild;
+    if (first) { main.innerHTML = ""; var wait = el("div", "loading"); wait.appendChild(spinner("big")); main.appendChild(wait); }
+    var params = typeof opts.params === "function" ? opts.params() : opts.params;
+    var go = function (again) {
+      apiView(opts.view, params).then(function (data) {
+        if (data.lang) setLang(data.lang);
+        document.documentElement.classList.remove("offline");
+        onReady(data, false, again);
+        flushOutbox();
+      }).catch(function (e) {
+        var cached = cachedView(opts.view, params);
+        if (e.data && e.data.status && e.data.status !== 0 && e.data.status < 500) {
+          return fail(e.data.text || t("apiReopen"));
+        }
+        if (cached) {
+          if (cached.lang) setLang(cached.lang);
+          document.documentElement.classList.add("offline");
+          onReady(cached, false, again);
+          notice(false, t("apiOffline"), t("apiCached"));
+        } else {
+          fail(t("apiOffline"), function () { go(again); });
+        }
+      });
+    };
+    reloader = function () { params = typeof opts.params === "function" ? opts.params() : opts.params; go(true); };
+    go(false);
+  }
+
+  function load(demoData, onReady, opts) {
     applyTheme();
     var tg = tgo();
     if (tg) {
@@ -511,6 +683,7 @@
       demoData.lang = lang;
       return onReady(demoData, true);
     }
+    if (API && opts && opts.view) return loadApi(opts, onReady);
     var p = SB.readParam("d");
     var raw = p.hash || p.query;
     if (!raw) return fail(t("noData"));
@@ -520,10 +693,19 @@
     }).catch(function () { fail(t("broken")); });
   }
 
-  function fail(text) {
+  function fail(text, retry) {
     var main = document.querySelector("main");
     main.innerHTML = "";
-    main.appendChild(el("div", "error-box", text));
+    var box = el("div", "fail-state");
+    box.appendChild(icon("alert", "ic-lg"));
+    box.appendChild(el("p", "", text));
+    if (retry) {
+      var b = el("button", "btn tinted", t("apiRetry"));
+      b.type = "button";
+      b.addEventListener("click", function () { main.innerHTML = ""; retry(); });
+      box.appendChild(b);
+    }
+    main.appendChild(box);
   }
 
   // Дата: «пт 20» и «16–21 нояб.»
@@ -759,62 +941,9 @@
     return box;
   }
 
-  // Розетка-гирих за знаком центра: два шестиугольника, шестиконечная звезда и круг (тонкие линии)
-  function rosette() {
-    var s = svg("svg", { viewBox: "-100 -100 200 200", "class": "splash-rosette", "aria-hidden": "true" });
-    var poly = function (r, turn, step) {
-      var pts = [];
-      for (var k = 0; k < 6; k++) {
-        var a = (turn + k * 60 * step) * Math.PI / 180 - Math.PI / 2;
-        pts.push((r * Math.cos(a)).toFixed(1) + "," + (r * Math.sin(a)).toFixed(1));
-      }
-      return "M" + pts.join("L") + "Z";
-    };
-    var lines = [
-      { d: "M0,-96A96,96 0 1,1 0,96A96,96 0 1,1 0,-96", c: "r-circle" },
-      { d: poly(88, 0, 1), c: "r-hex" },
-      { d: poly(88, 30, 1), c: "r-hex r-2" },
-      { d: poly(88, 0, 2), c: "r-star" },
-      { d: poly(88, 60, 2), c: "r-star r-2" },
-      { d: poly(44, 30, 1), c: "r-inner" }
-    ];
-    lines.forEach(function (x) { s.appendChild(svg("path", { d: x.d, "class": x.c, pathLength: "1" })); });
-    return s;
-  }
-
-  // Заставка при входе: тонкая розетка-гирих прорисовывается, внутри собирается знак центра
-  // (шестиугольники, фигура, шапочка), под ним — название центра; потом заставка уходит вверх,
-  // а экран приложения проявляется. Полная версия — раз в день (1,6 с), дальше короткая (0,5 с).
-  // Нажатие — пропустить. При «Уменьшить движение» заставки нет.
-  function splash(caption, sub) {
-    if (reduced || document.querySelector(".splash")) return;
-    var today = SB.localDate(), full = false;
-    try { full = localStorage.getItem("sb:splash") !== today; localStorage.setItem("sb:splash", today); }
-    catch (e) { full = true; }
-    var box = el("div", "splash" + (full ? "" : " quick"));
-    var mark = el("div", "splash-mark");
-    mark.appendChild(rosette());
-    mark.appendChild(logo("splash-logo"));
-    box.appendChild(mark);
-    if (caption && full) {
-      box.appendChild(el("div", "splash-cap", caption));
-      if (sub) box.appendChild(el("div", "splash-sub", sub));
-    }
-    document.body.appendChild(box);
-    document.documentElement.classList.add("booting");
-    var gone = false;
-    var hide = function () {
-      if (gone) return;
-      gone = true;
-      box.classList.add("out");
-      document.documentElement.classList.remove("booting");
-      document.documentElement.classList.add("revealed");
-      setTimeout(function () { box.remove(); }, 520);
-      setTimeout(function () { document.documentElement.classList.remove("revealed"); }, 1200);
-    };
-    box.addEventListener("click", hide);
-    setTimeout(hide, full ? 1650 : 520);
-  }
+  // Заставки при входе больше нет (версия 3.1): как в приложениях Apple, экран просто
+  // появляется — плавно, за 0,24 с (см. .screen в style.css). Функция оставлена для старых вызовов.
+  function splash() { /* ничего */ }
 
   // ---------------------------------------------------------------- движение
 
@@ -1006,6 +1135,9 @@
     plural: plural, reduced: reduced, svg: svg,
     tgo: tgo, inTg: inTg, t: t, setLang: setLang, lang: function () { return lang; },
     haptic: haptic, setSave: setSave, setBack: setBack, send: send, confirm: confirmBox, toast: toast,
+    api: function () { return API; }, apiCall: api, apiView: apiView, refresh: refresh, notice: notice, hud: hud,
+    spinner: spinner, closeSheets: closeSheets, initData: initData,
+    multiRole: function () { try { return JSON.parse(sessionStorage.getItem("sb:roles") || "[]").length > 1; } catch (e) { return false; } },
     draftGet: draftGet, draftSet: draftSet, draftClear: draftClear,
     avatar: avatar, el: el, load: load, fail: fail,
     parseISO: parseISO, iso: iso, addDays: addDays, weekday: weekday, weekRange: weekRange

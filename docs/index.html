@@ -2,13 +2,17 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
   <title>Приложения учебного центра</title>
   <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
   <link rel="alternate icon" href="./assets/logo-32.png" type="image/png">
   <link rel="apple-touch-icon" href="./assets/logo-180.png">
   <link rel="stylesheet" href="assets/style.css">
+  <script>if (/[?&]api=/.test(location.search)) document.documentElement.className += " launching";</script>
+  <script src="assets/common.js"></script>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
 <main>
@@ -35,8 +39,9 @@
   <a class="choice" href="forms/exam.html?demo"><span class="grow">Экзамен</span></a>
   <a class="choice" href="forms/topic.html?demo"><span class="grow">Тема урока</span></a>
 </main>
+<script src="launch.js"></script>
 <script>
-  if (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches)
+  if (!SB.api() && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches)
     document.documentElement.setAttribute("data-theme", "dark");
 </script>
 </body>

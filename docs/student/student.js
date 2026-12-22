@@ -217,7 +217,7 @@
                     h: Object.keys(marks).map(function (k) { return [+k, marks[k]]; }) };
     if (demo) { SB.toast(t("sDemo"), true); return; }
     SB.haptic("success");
-    if (SB.send(payload)) { queue = []; marks = {}; persist(); }
+    if (SB.send(payload) && !SB.api()) { queue = []; marks = {}; persist(); }
   }
 
   // ---------------------------------------------------------------- главная
@@ -852,12 +852,16 @@
 
   // ---------------------------------------------------------------- запуск
 
-  SB.load(DEMO, function (d, isDemo) {
+  SB.load(DEMO, function (d, isDemo, again) {
     D = d;
     D.g = D.g || []; D.hw = D.hw || []; D.pr = D.pr || {}; D.xp = D.xp || [0, 0, 0, 0, 0];
     D.rk = D.rk || [0, 0, 200]; D.td = D.td || [0, 150];
     demo = isDemo;
     SB.demoMode = isDemo;
+    if (again) {                        // после сохранения: свежие очки и задания, тот же экран
+      queue = []; marks = {}; persist(); L = null;
+      return go(tab, "none");
+    }
     var saved = SB.draftGet(storeKey());
     if (saved) {
       queue = (saved.q || []).slice(0, QUEUE_MAX);
@@ -868,7 +872,7 @@
       });
     }
     document.title = t("sTitle");
-    SB.splash(D.cn || t("sTitle"), t("sTitle"));
+    if (!SB.api()) SB.splash(D.cn || t("sTitle"), t("sTitle"));
     // наборы уроков грузим сразу: на главной появится «Продолжить практику»
     var pending = D.g.length;
     if (!pending) return go("home", "none");
@@ -881,5 +885,5 @@
     });
     var startTab = (/[?&]tab=(\w+)/.exec(location.search) || [])[1];
     go(["home", "tasks", "practice", "progress"].indexOf(startTab) >= 0 ? startTab : "home", "none");
-  });
+  }, { view: "student" });
 })();

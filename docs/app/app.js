@@ -346,7 +346,8 @@
       renderTabbar();
       hubbar(false);
       SB.hubHome = null;
-      SB.setBack(name === "home" ? null : function () { go("home"); });
+      SB.setBack(name === "home" ? (SB.api() && groupsData && groupsData.g.length > 1 ? backToGroups : null)
+                                 : function () { go("home"); });
       renderTab(name);
       tabSave();
       if (kind === "pop" && scrollMem[name]) window.scrollTo(0, scrollMem[name]);
@@ -435,7 +436,7 @@
 
   function hubbar(show) {
     var bar = document.getElementById("hubbar");
-    document.getElementById("hubname").textContent = t("journal") + " " + hub.g;
+    document.getElementById("hubname").textContent = t("journal") + " " + (hub ? hub.g : "");
     bar.classList.toggle("hidden", !show);
   }
 
@@ -462,8 +463,17 @@
     var box = screen("home");
     var done = doneCount(), total = hub.st.length;
     var brand = el("div", "brand");
-    brand.appendChild(SB.logo());
-    brand.appendChild(el("span", "", hub.cn || t("journal")));
+    if (SB.api() && groupsData && groupsData.g.length > 1) {
+      var gb = el("button", "nav-back");
+      gb.type = "button";
+      gb.appendChild(SB.icon("back"));
+      gb.appendChild(el("span", "", t("gpGroups")));
+      gb.addEventListener("click", backToGroups);
+      brand.appendChild(gb);
+    } else {
+      brand.appendChild(SB.logo());
+      brand.appendChild(el("span", "", hub.cn || t("journal")));
+    }
     box.appendChild(brand);
     var hintsBad = (hub.hn || []).filter(function (h) { return h[4] !== "growth"; });
 
@@ -2285,18 +2295,133 @@
 
   document.getElementById("hubback").addEventListener("click", function () { SB.hubHome(); });
 
-  SB.load(DEMO, function (d, isDemo) {
+  function onHub(d, isDemo, again) {
     hub = d;
     hub.st = hub.st || [];
     hub.wk = hub.wk || { q: [], a: {}, c: {}, sr: {} };
     demo = isDemo;
     SB.demoMode = isDemo;
-    SB.splash(hub.cn || t("journal"));
     hub.pf = hub.pf || {};
     hub.cr = hub.cr || [];
     pfLoadDraft();
     document.title = t("journal") + " " + hub.g;
+    if (again) {                       // после сохранения: те же вкладка и экран, свежие данные
+      document.body.classList.remove("in-form");
+      return go(tab, "none");
+    }
+    if (!SB.api()) SB.splash(hub.cn || t("journal"));
     var startTab = (/[?&]tab=(\w+)/.exec(location.search) || [])[1];
-    go(["home", "students", "skills", "map", "stats"].indexOf(startTab) >= 0 ? startTab : "home", "none");
+    go(["home", "students", "skills", "map", "stats"].indexOf(startTab) >= 0 ? startTab : "home", SB.api() ? "push" : "none");
+  }
+
+  // ---------------------------------------------------------------- выбор группы (приложение с API)
+
+  SB.addTexts({
+    ru: { gpTitle: "Мои группы", gpAll: "Все группы центра", gpSearch: "Поиск группы", gpNone: "За вами пока нет групп. Обратитесь к руководителю центра.",
+          gpReports: "отчёты {d} из {n}", gpExam: "экзамен через {n} дн.", gpExamToday: "экзамен сегодня", gpHints: "внимание: {n}",
+          gpGroups: "Группы", gpToday: "Сегодня {d}", gpSwitch: "Сменить раздел" },
+    uz: { gpTitle: "Guruhlarim", gpAll: "Markazning barcha guruhlari", gpSearch: "Guruhni qidirish", gpNone: "Sizga hali guruh biriktirilmagan. Markaz rahbariga murojaat qiling.",
+          gpReports: "hisobotlar {n} tadan {d}", gpExam: "imtihongacha {n} kun", gpExamToday: "imtihon bugun", gpHints: "eʼtibor: {n}",
+          gpGroups: "Guruhlar", gpToday: "Bugun {d}", gpSwitch: "Boʻlimni almashtirish" }
   });
+  var groupsData = null, gpQuery = "";
+
+  function pickerScreen() {
+    tab = "picker";
+    stack = [];
+    setTabs(false);
+    hubbar(false);
+    SB.setSave(t("save"), function () {}, false);
+    SB.setBack(null);
+    var box = screen("picker");
+    var head = el("div", "large-title");
+    var brand = el("div", "brand");
+    brand.appendChild(SB.logo());
+    brand.appendChild(el("span", "", groupsData.cn || t("journal")));
+    head.appendChild(brand);
+    head.appendChild(el("h1", "", t("gpTitle")));
+    head.appendChild(el("p", "sub", t("gpToday", { d: SB.weekday(SB.parseISO(groupsData.today)) + ", " +
+                                                   SB.parseISO(groupsData.today).getDate() })));
+    box.appendChild(head);
+    var all = groupsData.g || [];
+    if (!all.length) { box.appendChild(el("div", "empty-state", t("gpNone"))); return; }
+    var search = null;
+    if (all.length > 8) {
+      search = el("input", "search-field");
+      search.type = "search";
+      search.placeholder = t("gpSearch");
+      search.value = gpQuery;
+      box.appendChild(search);
+    }
+    var lists = el("div", "");
+    box.appendChild(lists);
+    var draw = function () {
+      lists.innerHTML = "";
+      var q = gpQuery.toLowerCase();
+      var shown = all.filter(function (g) { return !q || (g[1] + " " + g[2] + " " + g[3]).toLowerCase().indexOf(q) >= 0; });
+      [[1, t("gpTitle")], [0, t("gpAll")]].forEach(function (sec) {
+        var rows = shown.filter(function (g) { return g[10] === sec[0]; });
+        if (!rows.length) return;
+        if (groupsData.support) lists.appendChild(el("h2", "section-title", sec[1]));
+        var list = el("div", "group-list");
+        rows.forEach(function (g) { list.appendChild(groupCell(g)); });
+        lists.appendChild(list);
+      });
+    };
+    if (search) search.addEventListener("input", function () { gpQuery = search.value.trim(); draw(); });
+    draw();
+    if (SB.multiRole()) {
+      var sw = el("button", "link center-link", t("gpSwitch"));
+      sw.type = "button";
+      sw.addEventListener("click", function () { location.replace("../?api=" + encodeURIComponent(SB.api()) + "&pick=1"); });
+      box.appendChild(sw);
+    }
+  }
+
+  function groupCell(g) {
+    var b = el("button", "cell group-cell");
+    b.type = "button";
+    var ring = SB.ring(g[4] ? 100 * g[5] / g[4] : 0, 40, 4, "cell-ring" + (g[4] && g[5] === g[4] ? " full" : ""));
+    ring.appendChild(el("span", "ring-num", g[4] ? String(g[4] - g[5] || "") : ""));
+    if (g[4] && g[5] === g[4]) ring.lastChild.appendChild(SB.icon("check"));
+    b.appendChild(ring);
+    var tx = el("span", "cell-text");
+    tx.appendChild(el("b", "", g[1]));
+    tx.appendChild(el("small", "", g[2] + (g[3] ? " · " + g[3] : "") + (g[8] ? " · " + g[8] : "")));
+    var meta = el("span", "cell-meta");
+    meta.appendChild(el("span", "", t("gpReports", { d: g[5], n: g[4] })));
+    var dx = g[6] ? Math.round((SB.parseISO(g[6]) - SB.parseISO(groupsData.today)) / 86400000) : null;
+    if (dx !== null && dx >= 0 && dx <= 21) meta.appendChild(el("span", dx <= 7 ? "warn" : "", dx === 0 ? t("gpExamToday") : t("gpExam", { n: dx })));
+    if (g[9]) meta.appendChild(el("span", "warn", t("gpHints", { n: g[9] })));
+    tx.appendChild(meta);
+    b.appendChild(tx);
+    b.appendChild(SB.icon("chevron", "cell-chev"));
+    b.addEventListener("click", function () { SB.haptic("select"); openGroup(g[0]); });
+    return b;
+  }
+
+  function openGroup(id) {
+    try { localStorage.setItem("sb:lastGroup", String(id)); } catch (e) { /* ничего */ }
+    SB.load(null, onHub, { view: "hub", params: { g: id } });
+  }
+
+  function backToGroups() {
+    SB.haptic("select");
+    SB.load(null, function (d) {
+      groupsData = d;
+      SB.transition("pop", pickerScreen);
+    }, { view: "groups" });
+  }
+  SB.backToGroups = backToGroups;
+
+  if (SB.api()) {
+    SB.load(null, function (d, isDemo, again) {
+      groupsData = d;
+      if (again && tab !== "picker") return;
+      if ((d.g || []).length === 1 && !d.support && !again) return openGroup(d.g[0][0]);
+      pickerScreen();
+    }, { view: "groups" });
+  } else {
+    SB.load(DEMO, onHub);
+  }
 })();

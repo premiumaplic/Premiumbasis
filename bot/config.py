@@ -49,6 +49,15 @@ class Config:
     forms_url: str
     backup_password: str = field(repr=False, default="")
     testers: list[int] = field(default_factory=list)
+    # Приложение без закрытия после сохранения (версия 3.1): бот слушает 127.0.0.1:api_port,
+    # снаружи к нему ведёт туннель Cloudflare. api_mode: auto — туннель запускает сам бот,
+    # off — по-старому (кнопки в чате). api_public_url — свой постоянный адрес туннеля (необязательно).
+    api_mode: str = "auto"
+    api_port: int = 8787
+    api_public_url: str = ""
+    # Заполняется при запуске: адрес приложения с API (None — режим кнопок в чате)
+    app_url: str | None = None
+    api_url: str | None = None
 
     def __repr__(self) -> str:  # чтобы токен и пароль случайно не попали в лог
         return f"Config(owner_id={self.owner_id}, forms_url={self.forms_url!r})"
@@ -90,6 +99,9 @@ def load(path: Path | None = None) -> Config:
         forms_url=forms_url,
         backup_password=get("backup", "password"),
         testers=_parse_ids(get("probe", "testers")),
+        api_mode=(get("api", "mode") or "auto").lower(),
+        api_port=int(get("api", "port") or 8787) if (get("api", "port") or "8787").isdigit() else 8787,
+        api_public_url=get("api", "public_url").rstrip("/"),
     )
 
 

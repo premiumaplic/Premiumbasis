@@ -384,6 +384,15 @@
   }
 
   window.SBStudents = {
+    // вкладка «Ученики» в приложении руководителя (данные с бота или демо)
+    mount: function (data, isDemo) {
+      D = data || DEMO;
+      demo = isDemo;
+      D.s = D.s || []; D.gr = D.gr || []; D.stg = D.stg || {}; D.sj = D.sj || [];
+      if (data) { ops = {}; order = []; adds = []; restore(); }
+      render();
+      saveButton();
+    },
     start: function (data, isDemo) {
       D = data || DEMO;
       demo = isDemo;
@@ -392,6 +401,15 @@
       document.body.classList.remove("with-tabs");
       var bar = document.getElementById("tabbar");
       if (bar) bar.classList.add("hidden");
+      restore();
+      SB.splash(D.center || t("uTitle"), t("uTitle"));
+      render();
+      saveButton();
+      SB.setBack(null);
+    }
+  };
+
+  function restore() {
       var saved = SB.draftGet(draftKey());
       if (saved && saved.order && saved.order.length) {
         ops = saved.ops || {}; order = saved.order; adds = saved.adds || [];
@@ -407,10 +425,5 @@
           if (op[0] === "unlink") s[4] = 0;
         });
       }
-      SB.splash(D.center || t("uTitle"), t("uTitle"));
-      render();
-      saveButton();
-      SB.setBack(null);
-    }
-  };
+  }
 })();

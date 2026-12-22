@@ -14,7 +14,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BufferedInputFile, CallbackQuery, Message
 
-from bot import card, forms, hints, hub, panel, repo, reports, schedule
+from bot import card, forms, hints, hub, launch, panel, repo, reports, schedule
 from bot.config import data_dir
 from bot.access import TeacherOnly
 from bot.handlers.common import show
@@ -117,13 +117,19 @@ async def support_choose(cb: CallbackQuery, callback_data: T, con, conf, teacher
 
 
 @router.message(CommandStart())
-async def start(message: Message, state: FSMContext, con, conf, teacher, is_owner: bool = False) -> None:
+async def start(message: Message, bot: Bot, state: FSMContext, con, conf, teacher, is_owner: bool = False) -> None:
     await state.clear()
+    if launch.api_mode(conf):
+        if teacher["lang"] == "uz":
+            await launch.set_menu(bot, conf, message.chat.id, "uz")
+        return await launch.send_open(message, conf, teacher["lang"], t("hello_name", teacher["lang"], name=teacher["name"]))
     await send_groups(message, con, conf, teacher, is_owner)
 
 
 @router.message(F.text.in_(all_variants("btn_other_group") | all_variants("btn_refresh")))
 async def refresh(message: Message, con, conf, teacher, is_owner: bool = False) -> None:
+    if launch.api_mode(conf):
+        return await launch.send_open(message, conf, teacher["lang"], t("hello_name", teacher["lang"], name=teacher["name"]))
     await send_groups(message, con, conf, teacher, is_owner)
 
 

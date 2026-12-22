@@ -303,6 +303,19 @@ TEXTS = {
         "ru": "Вы пока не записаны ни в одну группу. Обратитесь к учителю.",
         "uz": "Siz hali birorta guruhga yozilmagansiz. Oʻqituvchiga murojaat qiling.",
     },
+    "api_cards_sent": {"ru": "Карточки готовятся — бот пришлёт их в чат. Перешлите их родителям.",
+                       "uz": "Kartalar tayyorlanmoqda — bot ularni chatga yuboradi. Ota-onalarga yuboring."},
+    "api_export_sent": {"ru": "Excel с отчётами группы отправлен в чат с ботом.",
+                        "uz": "Guruh hisobotlari Excel fayli bot bilan chatga yuborildi."},
+    "hello_name": {"ru": "Здравствуйте, {name}.", "uz": "Assalomu alaykum, {name}."},
+    "btn_open_app": {"ru": "Открыть приложение", "uz": "Ilovani ochish"},
+    "menu_app": {"ru": "Приложение", "uz": "Ilova"},
+    "open_app_hint": {
+        "ru": "Всё делается в приложении: кнопка «Приложение» слева от строки ввода или кнопка ниже. "
+              "После сохранения приложение не закрывается, ответ бота виден сразу.",
+        "uz": "Hammasi ilovada: yozish maydonining chap tomonidagi «Ilova» tugmasi yoki pastdagi tugma. "
+              "Saqlagandan keyin ilova yopilmaydi, bot javobi darhol koʻrinadi.",
+    },
     "student_press": {"ru": "Откройте кабинет кнопкой «🎓 Кабинет» внизу.",
                       "uz": "Kabinetni pastdagi «🎓 Kabinet» tugmasi bilan oching."},
 }

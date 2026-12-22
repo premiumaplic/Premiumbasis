@@ -65,7 +65,9 @@
       oAllGroups: "Все группы", oOnStation: "учеников на станциях", oNoMap: "Нет предметов с картой станций",
       oDataAt: "Данные на момент нажатия кнопки. Чтобы обновить — «🔄 Обновить» в чате.",
       oDemo: "Демо: все имена и цифры выдуманы", oStars: "★ {n}", oWeekOf: "нед. {n}/{t}", oWeekN: "нед. {n}",
-      g0: "слабо", g1: "так себе", g2: "хорошо", g3: "отлично", oTeacherGroups: "Группы учителя {n}"
+      g0: "слабо", g1: "так себе", g2: "хорошо", g3: "отлично", oTeacherGroups: "Группы учителя {n}",
+      oMore: "Ещё", oStudentsTab: "Ученики", oAddGroup: "Группа", oAddTeacher: "Учитель",
+      oDataAt2: "Данные обновляются сами после каждого сохранения."
     },
     uz: {}
   });
@@ -95,21 +97,39 @@
       container.children[i].style.animationDelay = Math.min(i * 45, 400) + "ms";
     }
   }
-  function head(box, title) {
+  function head(box, title, extra) {
     var h = el("div", "tabhead");
     var tr = el("div", "title-row");
-    tr.appendChild(SB.logo());
     tr.appendChild(el("h1", "", title));
     h.appendChild(tr);
-    if (D.center) h.appendChild(el("span", "group-chip", D.center));
+    if (extra) h.appendChild(extra);
+    else if (D.center && !full()) h.appendChild(el("span", "group-chip", D.center));
     box.appendChild(h);
   }
 
+  // ---------------------------------------------------------------- ученики центра (вкладка)
+  var studentsData = null;
+  function studentsTab() {
+    var mount = function (data) { studentsData = data; if (tab === "students") SBStudents.mount(data, demo); };
+    if (studentsData) return mount(studentsData);
+    if (demo) return mount(null);
+    var box = screen();
+    var wait = el("div", "loading");
+    wait.appendChild(SB.spinner("big"));
+    box.appendChild(wait);
+    SB.apiView("students").then(mount).catch(function () { SB.fail(t("apiOffline"), studentsTab); });
+  }
+
+  function full() { return !!SB.api() || demo; }        // руководитель всё делает в приложении
   function tabbar() {
     var bar = document.getElementById("tabbar");
     bar.innerHTML = "";
-    [["home", "home", t("oOverview")], ["teachers", "user", t("oTeachers")], ["groups", "users", t("oGroups")],
-     ["stations", "map", t("oStations")]].forEach(function (it) {
+    var tabs = full()
+      ? [["home", "home", t("oOverview")], ["students", "cap", t("oStudentsTab")], ["groups", "users", t("oGroups")],
+         ["teachers", "user", t("oTeachers")], ["more", "sliders", t("oMore")]]
+      : [["home", "home", t("oOverview")], ["teachers", "user", t("oTeachers")], ["groups", "users", t("oGroups")],
+         ["stations", "map", t("oStations")]];
+    tabs.forEach(function (it) {
       var b = el("button", "tab" + (tab === it[0] ? " active" : ""));
       b.type = "button";
       b.appendChild(SB.icon(it[1]));
@@ -129,6 +149,8 @@
     if (name === "teachers") return teachersTab();
     if (name === "groups") return groupsTab();
     if (name === "stations") return stationsTab();
+    if (name === "students") return studentsTab();
+    if (name === "more") return SBAdmin.moreTab(screen());
     return homeTab();
   }
 
@@ -252,7 +274,8 @@
 
     box.appendChild(people(t("oHelp"), D.risk, "bad"));
     box.appendChild(people(t("oPraise"), D.good, "good"));
-    box.appendChild(el("p", "hint center footer", t("oDataAt")));
+    if (full()) stationsInto(box);
+    box.appendChild(el("p", "hint center footer", full() ? t("oDataAt2") : t("oDataAt")));
     stagger(box);
   }
 
@@ -289,9 +312,18 @@
 
   // ---------------------------------------------------------------- учителя
 
+  function addButton(text, onClick) {
+    if (!full()) return null;
+    var b = el("button", "nav-add");
+    b.type = "button";
+    b.setAttribute("aria-label", text);
+    b.appendChild(SB.icon("plus"));
+    b.addEventListener("click", function () { SB.haptic("select"); onClick(); });
+    return b;
+  }
   function teachersTab() {
     var box = screen();
-    head(box, t("oTeachers"));
+    head(box, t("oTeachers"), addButton(t("oAddTeacher"), function () { SBAdmin.teacherSheet(null); }));
     var list = el("div");
     D.t.forEach(function (tc, i) {
       var groups = D.g.filter(function (g) { return g[G.tIdx] === i; });
@@ -317,7 +349,10 @@
       right.appendChild(el("small", "", avg === null ? "—" : avg + "%"));
       right.appendChild(el("span", "hint", t("oLevel")));
       b.appendChild(right);
-      b.addEventListener("click", function () { teacherFilter = i; gFilter = "all"; go("groups", true); });
+      b.addEventListener("click", function () {
+        if (full()) return SBAdmin.teacherSheet(tc[0]);
+        teacherFilter = i; gFilter = "all"; go("groups", true);
+      });
       list.appendChild(b);
     });
     box.appendChild(list);
@@ -328,7 +363,8 @@
 
   function groupsTab() {
     var box = screen();
-    head(box, teacherFilter !== null ? t("oTeacherGroups", { n: teacherName(teacherFilter) }) : t("oGroups"));
+    head(box, teacherFilter !== null ? t("oTeacherGroups", { n: teacherName(teacherFilter) }) : t("oGroups"),
+         addButton(t("oAddGroup"), function () { SBAdmin.groupSheet(null); }));
     var seg = el("div", "filters");
     [["all", t("fAll")], ["behind", t("fBehind")], ["exams", t("fExams")], ["hints", t("fHints")]].forEach(function (f) {
       var b = el("button", "fchip" + (gFilter === f[0] ? " on" : ""), f[1]);
@@ -359,6 +395,10 @@
 
   function groupCard(g) {
     var c = el("div", "gcard");
+    if (full()) {
+      c.classList.add("tappable");
+      c.addEventListener("click", function () { SB.haptic("select"); SBAdmin.groupSheet(g[G.id]); });
+    }
     var top = el("div", "gtop");
     var name = el("div", "grow");
     name.appendChild(el("b", "", g[G.name]));
@@ -393,6 +433,11 @@
   function stationsTab() {
     var box = screen();
     head(box, t("oStations"));
+    stationsInto(box);
+    stagger(box);
+  }
+  function stationsInto(box) {
+    if (full()) box.appendChild(el("h2", "", t("oStations")));
     if (!D.dist || !D.dist.length) { box.appendChild(el("div", "empty-state", t("oNoMap"))); return; }
     D.dist.forEach(function (subj) {
       var c = el("div", "card");
@@ -414,10 +459,9 @@
       });
       box.appendChild(c);
     });
-    stagger(box);
   }
 
-  SB.load(DEMO, function (d, isDemo) {
+  SB.load(DEMO, function (d, isDemo, again) {
     // «Ученики центра» — отдельная кнопка в чате, тот же адрес приложения (данные f = "ostu")
     if (d.f === "ostu") return SBStudents.start(d, isDemo);
     if (isDemo && /[?&]view=students\b/.test(location.search)) return SBStudents.start(null, true);
@@ -426,8 +470,13 @@
     D.risk = D.risk || []; D.good = D.good || [];
     demo = isDemo;
     SB.demoMode = isDemo;
-    SB.splash(D.center || t("oTitle"));
+    if (again) {                        // после сохранения — свежие данные на том же экране
+      studentsData = null;
+      SBAdmin.reset();
+      return go(tab);
+    }
+    if (!SB.api()) SB.splash(D.center || t("oTitle"));
     var startTab = (/[?&]tab=(\w+)/.exec(location.search) || [])[1];
-    go(["home", "teachers", "groups", "stations"].indexOf(startTab) >= 0 ? startTab : "home");
-  });
+    go(["home", "teachers", "groups", "stations", "students", "more"].indexOf(startTab) >= 0 ? startTab : "home");
+  }, { view: "panel" });
 })();

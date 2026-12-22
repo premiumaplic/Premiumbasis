@@ -103,6 +103,15 @@ async def run(conf: cfg.Config) -> None:
             except TelegramAPIError:
                 pass
     jobs = asyncio.create_task(scheduler.loop(bot, con, conf))  # noqa: F841 — живёт, пока работает бот
+
+    async def notify_owner(text: str) -> None:
+        if conf.owner_id:
+            try:
+                await bot.send_message(conf.owner_id, text)
+            except TelegramAPIError:
+                pass
+    from bot import launch
+    api = asyncio.create_task(launch.run_api(bot, con, conf, notify_owner))  # noqa: F841 — приложение без закрытия
     # Старые обновления не сбрасываются: формы, отправленные пока бот был выключен, обработаются
     await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
 

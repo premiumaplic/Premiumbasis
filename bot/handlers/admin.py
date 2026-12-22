@@ -13,7 +13,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, Message
 
-from bot import panel, repo, schedule
+from bot import launch, panel, repo, schedule
 from bot.access import OwnerOnly
 from bot.db import tx
 from bot.handlers.common import show
@@ -101,6 +101,12 @@ MENU_TITLE = "Меню владельца. Что настроить?"
 async def start(message: Message, state: FSMContext, con, conf, teacher=None, is_manager: bool = False,
                 real_owner: bool = True) -> None:
     await state.clear()
+    if launch.api_mode(conf):
+        # всё — в приложении: учителя, группы, ученики, настройки, команды
+        name = repo.get_setting(con, "manager_name") if is_manager else (teacher["name"] if teacher else "")
+        hello = ("Здравствуйте" + (f", {name}" if name else "") + "." +
+                 (" Вы — менеджер центра." if is_manager else ""))
+        return await launch.send_open(message, conf, "ru", hello)
     hello = OWNER_HELLO
     if is_manager:
         hello = hello.replace("Здравствуйте.", f"Здравствуйте, {repo.get_setting(con, 'manager_name') or 'менеджер'}. "
@@ -112,8 +118,10 @@ async def start(message: Message, state: FSMContext, con, conf, teacher=None, is
 
 
 @router.message(F.text == panel.BTN_MENU)
-async def menu_button(message: Message, state: FSMContext, teacher=None, real_owner: bool = True) -> None:
+async def menu_button(message: Message, state: FSMContext, conf, teacher=None, real_owner: bool = True) -> None:
     await state.clear()
+    if launch.api_mode(conf):
+        return await launch.send_open(message, conf, "ru", "Меню центра теперь в приложении.")
     await message.answer(MENU_TITLE, reply_markup=menu_markup(teacher, real_owner))
 
 

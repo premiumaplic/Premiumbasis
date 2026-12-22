@@ -131,6 +131,27 @@ try {
     Step 'Обновляю базу'
     if (-not (RunPy -m bot.tools migrate)) { RollBack 'не удалось обновить базу (база не изменена).' }
 
+    # ---------- Связь приложения с ботом (cloudflared) ----------
+    Step 'Проверяю cloudflared (связь приложения с ботом)'
+    $tools = Join-Path $root 'tools'
+    $cf = Join-Path $tools 'cloudflared.exe'
+    if (-not (Test-Path $tools)) { New-Item -ItemType Directory -Path $tools | Out-Null }
+    $fresh = (Test-Path $cf) -and (((Get-Date) - (Get-Item $cf).LastWriteTime).TotalDays -lt 60)
+    if ($fresh) {
+        Write-Host 'cloudflared уже есть.'
+    } else {
+        try {
+            $wc = New-Object Net.WebClient
+            $wc.Headers.Add('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) SchoolBot-setup')
+            $wc.DownloadFile('https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe', "$cf.new")
+            Move-Item "$cf.new" $cf -Force
+            Write-Host 'cloudflared скачан (программа Cloudflare, в Windows не устанавливается).'
+        } catch {
+            Remove-Item "$cf.new" -Force -ErrorAction SilentlyContinue
+            Write-Host 'Не удалось скачать cloudflared: приложение будет работать с кнопками в чате. Запустите update.bat позже.' -ForegroundColor Yellow
+        }
+    }
+
     # ---------- 5. Файлы запуска ----------
     foreach ($f in @('start.bat', 'restore.bat', 'check.bat', 'probe.bat')) {
         Copy-Item (Join-Path $app "scripts\$f") (Join-Path $root $f) -Force

@@ -13,7 +13,7 @@ from aiogram.filters import CommandObject, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
-from bot import repo, student as cabinet
+from bot import launch, repo, student as cabinet
 from bot.access import StudentOnly
 from bot.db import tx
 from bot.texts import all_variants, t
@@ -25,6 +25,13 @@ router = Router(name="student")
 async def send_cabinet(message: Message, con, conf, student) -> None:
     lang = cabinet.lang_of(student)
     first = student["full_name"].split()[0]
+    if launch.api_mode(conf):
+        text = t("hello_name", lang, name=first)
+        if not repo.active_student_groups(con, student["id"]):
+            text += "\n\n" + t("student_no_groups", lang)
+        if lang == "uz":
+            await launch.set_menu(message.bot, conf, message.chat.id, "uz")
+        return await launch.send_open(message, conf, lang, text)
     text = t("student_hello", lang, name=first)
     if not repo.active_student_groups(con, student["id"]):
         text += "\n\n" + t("student_no_groups", lang)

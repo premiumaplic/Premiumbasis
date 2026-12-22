@@ -113,6 +113,9 @@ class PanelAction(Filter):
 
 @router.message(F.text.in_(all_variants("btn_refresh")))
 async def refresh_panel(message: Message, con, conf, teacher=None) -> None:
+    from bot import launch
+    if launch.api_mode(conf):
+        return await launch.send_open(message, conf, "ru", "Данные в приложении всегда свежие — обновлять не нужно.")
     text = "Панель центра обновлена — кнопка под полем ввода."
     if teacher is not None:
         text = t("hub_hello", teacher["lang"], name=teacher["name"])
