@@ -115,7 +115,8 @@ class PanelAction(Filter):
 async def refresh_panel(message: Message, con, conf, teacher=None) -> None:
     from bot import launch
     if launch.api_mode(conf):
-        return await launch.send_open(message, conf, "ru", "Данные в приложении всегда свежие — обновлять не нужно.")
+        return await launch.send_open(message, conf, "ru", "Данные в приложении всегда свежие — обновлять не нужно.",
+                                      admin=True, con=con)
     text = "Панель центра обновлена — кнопка под полем ввода."
     if teacher is not None:
         text = t("hub_hello", teacher["lang"], name=teacher["name"])

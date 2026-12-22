@@ -359,7 +359,7 @@ async def _announce(bot, con, conf, actor: int) -> None:
         if tg_id == actor:
             continue
         try:
-            await launch.send_open(ChatTarget(bot, tg_id), conf, lang, t("hello_name", lang, name=name))
+            await launch.send_open(ChatTarget(bot, tg_id), conf, lang, t("hello_name", lang, name=name), con=con)
             sent += 1
         except Exception as e:  # noqa: BLE001
             log.info("Кнопка приложения не доставлена %s: %s", tg_id, type(e).__name__)

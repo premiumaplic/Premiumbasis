@@ -47,7 +47,7 @@ async def students_ops(message: Message, con, conf, teacher=None) -> None:
             reports.record_submission(con, data["u"], message.from_user.id, "os", "saved")
     except manage.OpsError:
         return await message.answer("Изменения не сохранены: данные повреждены или устарели. "
-                                    "Откройте «🎓 Ученики центра» заново.", reply_markup=panel.keyboard(con, conf, teacher))
+                                    "Откройте «Ученики центра» заново.", reply_markup=panel.keyboard(con, conf, teacher))
     log.info("Ученики центра: изменений %s, пропущено %s", out.changed, len(out.skipped))
     lines = [f"Сохранено изменений: {out.changed}."] + out.lines[:40]
     if out.skipped:

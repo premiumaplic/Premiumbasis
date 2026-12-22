@@ -1,6 +1,6 @@
 """Панель центра — приложение владельца (docs/owner/).
 
-Кнопка «📊 Панель центра» под полем ввода у владельца. Все данные — в ссылке кнопки (сжатый JSON):
+Запасной режим (связь с ботом не запущена): кнопка «Зайти в мини-приложение» под полем ввода у владельца. Все данные — в ссылке кнопки (сжатый JSON):
 итоги недели по центру, учителя, группы, ученики по станциям, кому нужна помощь, кого похвалить.
 Из панели владелец может отправить боту команду (sendData): напомнить учителям, сводка, бэкап.
 
@@ -20,7 +20,7 @@ PANEL_LIMIT = 6000
 WEEKS = 8
 TOP = 12
 OWNER_ACTIONS = ("o_remind", "o_summary", "o_backup", "o_export")
-BTN_PANEL = "📊 Панель центра"
+BTN_PANEL = "Зайти в мини-приложение"
 BTN_MENU = "☰ Меню владельца"
 NEED_HELP = ("exam_risk", "drop", "homework", "absent", "late", "unclear")
 
@@ -128,13 +128,15 @@ def url(con, conf, today: date | None = None) -> str | None:
 
 
 def owner_rows(con, conf) -> list[list[KeyboardButton]]:
-    """Приложения руководителя: панель центра, ученики центра (одна или несколько кнопок), меню."""
+    """Запасной режим (без связи с ботом): «Зайти в мини-приложение» (панель) и «Ученики центра».
+
+    Меню из кнопок в чате нет. Когда связь работает, этих кнопок нет совсем — всё в одном приложении.
+    """
     from bot import manage
     link = url(con, conf)
-    first = [KeyboardButton(text=BTN_PANEL, web_app=WebAppInfo(url=link))] if link else []
+    first = [KeyboardButton(text=t("btn_enter_app", "ru"), style="primary", web_app=WebAppInfo(url=link))] if link else []
     students = manage.buttons(con, conf)
-    rows = [first + students] if len(students) == 1 else [first] + [students[i:i + 3] for i in range(0, len(students), 3)]
-    rows.append([KeyboardButton(text=BTN_MENU)])
+    rows = [first] + [students[i:i + 3] for i in range(0, len(students), 3)]
     return [r for r in rows if r]
 
 
@@ -145,9 +147,8 @@ def keyboard(con, conf, teacher=None) -> ReplyKeyboardMarkup:
         markup = hub.teacher_keyboard(con, conf, teacher, extra=rows)
         if markup is not None:
             return markup
-    rows[-1].append(KeyboardButton(text=t("btn_refresh", "ru")))
-    return ReplyKeyboardMarkup(resize_keyboard=True, is_persistent=True, keyboard=rows,
-                               input_field_placeholder="Панель центра, ученики или меню")
+    return ReplyKeyboardMarkup(resize_keyboard=True, is_persistent=True, keyboard=rows or [[KeyboardButton(text=t("btn_refresh", "ru"))]],
+                               input_field_placeholder="Мини-приложение — кнопка ниже")
 
 
 def parse_action(raw: str) -> str | None:

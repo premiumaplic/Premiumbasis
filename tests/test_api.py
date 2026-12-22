@@ -204,6 +204,16 @@ def test_admin_settings_in_app(con):
         new_t = repo.teacher_by_tg(con, 600777)
         assert new_t["role"] == "support" and new_t["lang"] == "uz"
         assert (await adm(MANAGER_TG, op="teacher_add", tg="abc", name="X Y", lang="ru"))["ok"] is False
+        # раздел «Люди»: смена роли — понятный ответ, только то, что изменилось
+        out = await adm(OWNER, op="teacher_edit", id=new_t["id"], name="Бахтиёр Рахимов", lang="uz", role="teacher", active=1)
+        assert out["ok"] and out["text"] == "Бахтиёр Рахимов — роль: учитель своих групп.", out
+        assert repo.teacher(con, new_t["id"])["role"] == "teacher"
+        out = await adm(OWNER, op="teacher_edit", id=new_t["id"], name="Бахтиёр Рахимов", lang="uz", role="teacher", active=1)
+        assert out["text"] == "Бахтиёр Рахимов: ничего не изменилось."
+        out = await adm(OWNER, op="teacher_edit", id=new_t["id"], role="support", active=0)
+        assert "саппорт-учитель" in out["text"] and "доступ к боту закрыт" in out["text"]
+        assert not repo.teacher(con, new_t["id"])["active"]
+        assert (await adm(OWNER, op="teacher_edit", id=new_t["id"], active=1))["ok"]
         out = await adm(OWNER, op="group_add", name="12-В", subject="en", teacher_id=new_t["id"], stage_id=a1,
                         start_date="01.12.2026", weekdays="Вт, Чт", lesson_time="17:30")
         assert out["ok"], out
@@ -254,18 +264,60 @@ def test_excel_upload_from_app(con):
 # ================================================================ чат в режиме приложения
 
 def test_chat_points_to_the_app(chat, con):
+    """На /start — одно сообщение и большая кнопка приложения; у руководителя — ещё «Настроить роли».
+
+    Меню из кнопок в чате нет ни у кого: старые кнопки под строкой ввода убираются.
+    """
     from bot.launch import open_markup
     setup(con)
     chat.dp["conf"].app_url = "https://example.github.io/Repo/?api=https%3A%2F%2Fx.trycloudflare.com"
-    for user, word in ((OWNER, "Здравствуйте"), (TEACHER_TG, "Дилноза"), (KID_TG, "Мадина")):
+    for user, word, admin in ((OWNER, "Здравствуйте", True), (TEACHER_TG, "Дилноза", False), (KID_TG, "Мадина", False)):
         calls = asyncio.run(chat.send(user, "/start"))
-        texts = [getattr(c, "text", "") or "" for c in calls]
-        assert any(word in x for x in texts), texts
-        markups = [getattr(c, "reply_markup", None) for c in calls]
-        assert any(type(m).__name__ == "ReplyKeyboardRemove" for m in markups)
-        buttons = [b for m in markups if m is not None and hasattr(m, "inline_keyboard") for row in m.inline_keyboard for b in row]
-        assert buttons and buttons[0].web_app.url.startswith("https://example.github.io/Repo/?api=")
-    assert open_markup(chat.dp["conf"], "uz").inline_keyboard[0][0].text == "Ilovani ochish"
+        sent = [c for c in calls if type(c).__name__ == "SendMessage"]
+        removed = [c for c in sent if type(c.reply_markup).__name__ == "ReplyKeyboardRemove"]
+        assert removed and any(type(c).__name__ == "DeleteMessage" for c in calls)   # служебное сообщение удалено
+        visible = [c for c in sent if c not in removed]
+        assert len(visible) == 1 and word in visible[0].text, [c.text for c in sent]
+        rows = visible[0].reply_markup.inline_keyboard
+        assert rows[0][0].text == "Зайти в мини-приложение" and rows[0][0].style == "primary"
+        assert rows[0][0].web_app.url.startswith("https://example.github.io/Repo/?api=")
+        assert len(rows) == (2 if admin else 1)
+        if admin:
+            assert rows[1][0].text == "Настроить роли" and rows[1][0].web_app.url.endswith("&open=roles")
+        assert all(b.callback_data is None for row in rows for b in row)
+    # кнопка ☰ и /admin тоже ведут в приложение, без меню из кнопок
+    for text in ("/admin", "/cancel"):
+        calls = asyncio.run(chat.send(OWNER, text))
+        assert not any(getattr(getattr(c, "reply_markup", None), "inline_keyboard", None) and
+                       any(b.callback_data for row in c.reply_markup.inline_keyboard for b in row) for c in calls)
+    assert open_markup(chat.dp["conf"], "uz").inline_keyboard[0][0].text == "Mini-ilovaga kirish"
+
+
+def test_open_message_is_single_and_follows_new_address(chat, con):
+    """Повторный /start убирает прежнее приветствие; новый адрес туннеля — кнопка в нём меняется сама."""
+    from bot import launch
+    setup(con)
+    conf = chat.dp["conf"]
+    conf.app_url = "https://example.github.io/Repo/?api=https%3A%2F%2Fold.trycloudflare.com"
+    asyncio.run(chat.send(OWNER, "/start"))
+    first = repo.get_setting(con, launch.OPEN_KEY + str(OWNER))
+    assert first.endswith(":ru:1")
+    calls = asyncio.run(chat.send(OWNER, "/start"))
+    deleted = [c.message_id for c in calls if type(c).__name__ == "DeleteMessage"]
+    assert int(first.split(":")[0]) in deleted                      # прежнее приветствие удалено
+    assert repo.get_setting(con, launch.OPEN_KEY + str(OWNER)) != first
+    asyncio.run(chat.send(KID_TG, "/start"))
+    conf.app_url = "https://example.github.io/Repo/?api=https%3A%2F%2Fnew.trycloudflare.com"
+    start = len(chat.session.calls)
+    assert asyncio.run(launch.refresh_buttons(chat.bot, con, conf)) == 2
+    edits = [c for c in chat.session.calls[start:] if type(c).__name__ == "EditMessageReplyMarkup"]
+    assert {c.chat_id for c in edits} == {OWNER, KID_TG}
+    for c in edits:
+        rows = c.reply_markup.inline_keyboard
+        assert "new.trycloudflare.com" in rows[0][0].web_app.url and len(rows) == (2 if c.chat_id == OWNER else 1)
+    repo.set_setting(con, 0, launch.OPEN_KEY + "5", "мусор", quiet=True)    # повреждённая запись удаляется
+    asyncio.run(launch.refresh_buttons(chat.bot, con, conf))
+    assert repo.get_setting(con, launch.OPEN_KEY + "5") == ""
 
 
 # ================================================================ туннель (без сети: поддельный cloudflared)

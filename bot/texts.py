@@ -262,7 +262,7 @@ TEXTS = {
     },
 
     # ---------------------------------------------------------------- версия 3: кабинет ученика
-    "btn_cabinet": {"ru": "🎓 Кабинет", "uz": "🎓 Kabinet"},
+    "btn_cabinet": {"ru": "Зайти в мини-приложение", "uz": "Mini-ilovaga kirish"},
     "student_placeholder": {"ru": "Откройте кабинет кнопкой ниже", "uz": "Kabinetni pastdagi tugma bilan oching"},
     "student_hello": {
         "ru": "Здравствуйте, {name}.\n\n"
@@ -308,16 +308,22 @@ TEXTS = {
     "api_export_sent": {"ru": "Excel с отчётами группы отправлен в чат с ботом.",
                         "uz": "Guruh hisobotlari Excel fayli bot bilan chatga yuborildi."},
     "hello_name": {"ru": "Здравствуйте, {name}.", "uz": "Assalomu alaykum, {name}."},
-    "btn_open_app": {"ru": "Открыть приложение", "uz": "Ilovani ochish"},
+    "btn_open_app": {"ru": "Зайти в мини-приложение", "uz": "Mini-ilovaga kirish"},
+    "btn_enter_app": {"ru": "Зайти в мини-приложение", "uz": "Mini-ilovaga kirish"},
+    "btn_roles": {"ru": "Настроить роли", "uz": "Rollarni sozlash"},
+    "classic_hint": {
+        "ru": "Связь приложения с ботом сейчас не запущена, поэтому приложение открывается кнопкой внизу "
+              "и закрывается после сохранения. Руководитель получил сообщение, что сделать.",
+        "uz": "Ilova va bot aloqasi hozir ishga tushmagan, shuning uchun ilova pastdagi tugma bilan ochiladi "
+              "va saqlagandan keyin yopiladi. Rahbar nima qilish kerakligi haqida xabar oldi.",
+    },
     "menu_app": {"ru": "Приложение", "uz": "Ilova"},
     "open_app_hint": {
-        "ru": "Всё делается в приложении: кнопка «Приложение» слева от строки ввода или кнопка ниже. "
-              "После сохранения приложение не закрывается, ответ бота виден сразу.",
-        "uz": "Hammasi ilovada: yozish maydonining chap tomonidagi «Ilova» tugmasi yoki pastdagi tugma. "
-              "Saqlagandan keyin ilova yopilmaydi, bot javobi darhol koʻrinadi.",
+        "ru": "Всё — в мини-приложении. Его также открывает кнопка «Приложение» слева от строки ввода.",
+        "uz": "Hammasi mini-ilovada. Uni yozish maydonining chap tomonidagi «Ilova» tugmasi ham ochadi.",
     },
-    "student_press": {"ru": "Откройте кабинет кнопкой «🎓 Кабинет» внизу.",
-                      "uz": "Kabinetni pastdagi «🎓 Kabinet» tugmasi bilan oching."},
+    "student_press": {"ru": "Откройте приложение кнопкой «Зайти в мини-приложение» внизу.",
+                      "uz": "Ilovani pastdagi «Mini-ilovaga kirish» tugmasi bilan oching."},
 }
 
 

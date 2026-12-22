@@ -26,15 +26,6 @@ router.callback_query.filter(OwnerOnly())
 
 CANCEL = [("✖️ Отмена", A(act="cancel"))]
 
-OWNER_HELLO = (
-    "Здравствуйте.\n\n"
-    "Приложения центра — кнопки под строкой ввода:\n"
-    "📊 Панель центра — итоги недели, учителя, группы, станции, кому нужна помощь.\n"
-    "🎓 Ученики центра — все ученики в одном списке: добавить, перевести, станция, архив, приглашение в кабинет.\n"
-    "☰ Меню владельца — учителя, группы, Excel, настройки, тексты, бэкап."
-)
-
-
 def nav(back=None) -> list:
     """Строка кнопок: «⬅️ Назад» (на предыдущий шаг или экран) и «✖️ Отмена» (в главное меню)."""
     row = [("⬅️ Назад", back)] if back is not None else []
@@ -93,47 +84,52 @@ def menu_markup(teacher, real_owner: bool = True) -> object:
     )
 
 
-MENU_TITLE = "Меню владельца. Что настроить?"
+MENU_TITLE = "Запасное меню (связь приложения с ботом не запущена). Что настроить?"
+
+
+def _hello(con, teacher, is_manager: bool) -> str:
+    name = repo.get_setting(con, "manager_name") if is_manager else (teacher["name"] if teacher else "")
+    center = repo.get_setting(con, "center_name")
+    return ("Здравствуйте" + (f", {name}" if name else "") + "." +
+            (" Вы — менеджер центра." if is_manager else "") + (f"\n{center}" if center else ""))
 
 
 @router.message(CommandStart())
 @router.message(Command("admin"))
 async def start(message: Message, state: FSMContext, con, conf, teacher=None, is_manager: bool = False,
                 real_owner: bool = True) -> None:
+    """Одно сообщение: «Зайти в мини-приложение» и «Настроить роли». Меню из кнопок в чате нет."""
     await state.clear()
-    if launch.api_mode(conf):
-        # всё — в приложении: учителя, группы, ученики, настройки, команды
-        name = repo.get_setting(con, "manager_name") if is_manager else (teacher["name"] if teacher else "")
-        hello = ("Здравствуйте" + (f", {name}" if name else "") + "." +
-                 (" Вы — менеджер центра." if is_manager else ""))
-        return await launch.send_open(message, conf, "ru", hello)
-    hello = OWNER_HELLO
-    if is_manager:
-        hello = hello.replace("Здравствуйте.", f"Здравствуйте, {repo.get_setting(con, 'manager_name') or 'менеджер'}. "
-                                               "Вы — менеджер центра.", 1)
-    if teacher:
-        hello += "\nКнопки ваших групп как учителя тоже находятся под строкой ввода."
-    await message.answer(hello, reply_markup=panel.keyboard(con, conf, teacher))
-    await message.answer(MENU_TITLE, reply_markup=menu_markup(teacher, real_owner))
+    await launch.send_open(message, conf, "ru", _hello(con, teacher, is_manager), admin=True,
+                           classic=panel.keyboard(con, conf, teacher), con=con)
 
 
+@router.message(Command("menu"))
 @router.message(F.text == panel.BTN_MENU)
-async def menu_button(message: Message, state: FSMContext, conf, teacher=None, real_owner: bool = True) -> None:
+async def menu_button(message: Message, state: FSMContext, con, conf, teacher=None, is_manager: bool = False,
+                      real_owner: bool = True) -> None:
+    """/menu и старая кнопка «☰ Меню владельца».
+
+    Когда приложение связано с ботом — ведут в приложение. Иначе (запасной режим) — меню в чате,
+    чтобы владелец мог настроить центр, даже если туннель не запустился.
+    """
     await state.clear()
     if launch.api_mode(conf):
-        return await launch.send_open(message, conf, "ru", "Меню центра теперь в приложении.")
+        return await launch.send_open(message, conf, "ru", "Все настройки — в мини-приложении.", admin=True, con=con)
     await message.answer(MENU_TITLE, reply_markup=menu_markup(teacher, real_owner))
 
 
 @router.message(Command("cancel"))
 async def cancel_cmd(message: Message, state: FSMContext, teacher=None, real_owner: bool = True) -> None:
     await state.clear()
-    await message.answer("Отменено.", reply_markup=menu_markup(teacher, real_owner))
+    await message.answer("Отменено.")
 
 
 @router.callback_query(A.filter(F.act.in_({"menu", "cancel"})))
-async def menu(cb: CallbackQuery, state: FSMContext, teacher=None, real_owner: bool = True) -> None:
+async def menu(cb: CallbackQuery, state: FSMContext, conf, teacher=None, real_owner: bool = True) -> None:
     await state.clear()
+    if launch.api_mode(conf):
+        return await show(cb, "Все настройки — в мини-приложении.", launch.open_markup(conf, "ru", admin=True))
     await show(cb, MENU_TITLE, menu_markup(teacher, real_owner))
 
 

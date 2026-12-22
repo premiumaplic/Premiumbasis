@@ -68,15 +68,16 @@ def test_manager_works_like_owner_but_cannot_appoint(chat, con):
     repo.set_manager(con, OWNER, MANAGER_TG, "Сабина Менеджерова")
     calls = run(chat.send(MANAGER_TG, "/start"))
     assert "Вы — менеджер центра" in " ".join(texts(calls))
-    assert "👩‍🏫 Учителя" in buttons(calls) and "🧑‍💼 Менеджер" not in buttons(calls)
     keyboard = [b.text for c in calls if getattr(c, "reply_markup", None) is not None
                 and hasattr(c.reply_markup, "keyboard") for row in c.reply_markup.keyboard for b in row]
-    assert "📊 Панель центра" in keyboard and manage.BTN_STUDENTS in keyboard
+    assert "Зайти в мини-приложение" in keyboard and manage.BTN_STUDENTS in keyboard and not buttons(calls)
+    menu = buttons(run(chat.send(MANAGER_TG, "/menu")))
+    assert "👩‍🏫 Учителя" in menu and "🧑‍💼 Менеджер" not in menu
     # кнопка назначения менеджера у менеджера не срабатывает
     calls = run(chat.press(MANAGER_TG, "a:manager:0:0"))
     assert all("Менеджер центра:" not in t for t in texts(calls))
     # владелец видит кнопку и может снять менеджера
-    assert "🧑‍💼 Менеджер" in buttons(run(chat.send(OWNER, "/start")))
+    assert "🧑‍💼 Менеджер" in buttons(run(chat.send(OWNER, "/menu")))
     assert "Менеджер центра: Сабина" in last_text(run(chat.press(OWNER, "a:manager:0:0")))
     run(chat.press(OWNER, "a:mgr_off:0:0"))
     assert repo.manager_id(con) is None
@@ -183,7 +184,7 @@ def test_student_links_by_invite_and_opens_cabinet(chat, con):
     assert "кабинет подключён к ученику Ученик0 Тестов" in " ".join(texts(calls))
     markup = calls[-1].reply_markup
     cab = [b for row in markup.keyboard for b in row if b.web_app]
-    assert cab and cab[0].text == "🎓 Кабинет" and "/student/#d=" in cab[0].web_app.url
+    assert cab and cab[0].text == "Зайти в мини-приложение" and "/student/#d=" in cab[0].web_app.url
     data = decode_param(cab[0].web_app.url.split("#d=")[1])
     assert data["f"] == "stu" and data["me"][1] == "Ученик0" and data["g"][0]["n"] == "10-А"
     assert "Тестов" not in json.dumps(data["g"], ensure_ascii=False)
@@ -192,8 +193,8 @@ def test_student_links_by_invite_and_opens_cabinet(chat, con):
     assert repo.student(con, sids[0])["invite_code"] is None
     assert "не подошло" in last_text(run(chat.send(KID_TG + 1, f"/start s_{code}")))
     # повторный /start — снова кабинет; чужие кнопки не работают
-    assert "Кабинет" in last_text(run(chat.send(KID_TG, "/start")))
-    assert "Кабинет" in last_text(run(chat.send(KID_TG, "что-нибудь")))
+    assert "Зайти в мини-приложение" in last_text(run(chat.send(KID_TG, "/start")))
+    assert "Зайти в мини-приложение" in last_text(run(chat.send(KID_TG, "что-нибудь")))
     calls = run(chat.press(KID_TG, "a:groups:0:0"))
     assert all("Группы" not in t for t in texts(calls))
 
@@ -336,7 +337,7 @@ def test_owner_keyboard_has_students_app(con):
     setup(con, 1)
     markup = panel.keyboard(con, Conf)
     names = [b.text for row in markup.keyboard for b in row]
-    assert names[:2] == ["📊 Панель центра", manage.BTN_STUDENTS] and "☰ Меню владельца" in names
+    assert names == ["Зайти в мини-приложение", manage.BTN_STUDENTS]
 
 
 @pytest.mark.parametrize("value", ["", "abc", "12"])

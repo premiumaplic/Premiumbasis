@@ -177,18 +177,10 @@
     bar.classList.toggle("hidden", !!hidden);
     document.body.classList.toggle("with-tabs", !hidden);
     if (hidden) return;
-    bar.innerHTML = "";
     var open = D.hw.filter(function (h) { return !h[5] && !(marks[h[0]] === 1); }).length;
-    [["home", "home", t("sTabHome")], ["tasks", "checkbox", t("sTabTasks")], ["practice", "target", t("sTabPractice")],
-     ["progress", "route", t("sTabProgress")]].forEach(function (x) {
-      var b = el("button", "tab" + (tab === x[0] ? " active" : ""));
-      b.type = "button";
-      b.appendChild(SB.icon(x[1]));
-      b.appendChild(el("span", "tab-label", x[2]));
-      if (x[0] === "tasks" && open) b.appendChild(el("span", "tab-dot", String(open)));
-      b.addEventListener("click", function () { if (x[0] !== tab) go(x[0]); });
-      bar.appendChild(b);
-    });
+    SB.tabs(bar, [["home", "home", t("sTabHome")], ["tasks", "checkbox", t("sTabTasks"), open],
+                  ["practice", "target", t("sTabPractice")], ["progress", "route", t("sTabProgress")]],
+            tab, function (name) { if (name !== tab) go(name); });
   }
 
   function go(name, dir) {

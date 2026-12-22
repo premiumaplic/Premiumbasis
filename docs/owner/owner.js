@@ -1,9 +1,8 @@
 /*
- * Панель центра — приложение владельца (Telegram Mini App).
- * Кнопка «📊 Панель центра» под полем ввода у владельца и менеджера. Все данные — в ссылке кнопки.
- * Та же страница открывает раздел «Ученики центра» (students.js), если в ссылке данные f = "ostu".
- * Вкладки: Обзор · Учителя · Группы · Станции.
- * Команды боту (sendData): напомнить учителям, сводка в чат, бэкап.
+ * Приложение руководителя (владелец, менеджер).
+ * Когда приложение связано с ботом: вкладки Обзор · Ученики · Группы · Люди · Ещё, все настройки здесь
+ * («Люди» — кто учитель, саппорт, менеджер; открывается и кнопкой «Настроить роли» в чате).
+ * Запасной режим (связи нет): данные в ссылке кнопки, вкладки Обзор · Учителя · Группы · Станции.
  * Владелец видит только итоги: имена учеников — имя и первая буква фамилии.
  */
 (function () {
@@ -67,7 +66,17 @@
       oDemo: "Демо: все имена и цифры выдуманы", oStars: "★ {n}", oWeekOf: "нед. {n}/{t}", oWeekN: "нед. {n}",
       g0: "слабо", g1: "так себе", g2: "хорошо", g3: "отлично", oTeacherGroups: "Группы учителя {n}",
       oMore: "Ещё", oStudentsTab: "Ученики", oAddGroup: "Группа", oAddTeacher: "Учитель",
-      oDataAt2: "Данные обновляются сами после каждого сохранения."
+      oDataAt2: "Данные обновляются сами после каждого сохранения.",
+      pPeople: "Люди", pLead: "Руководство", pOwner: "Владелец", pManager: "Менеджер", pYou: "Вы", pNone: "не назначен",
+      pLeadFoot: "Владелец задан в настройках бота на компьютере (config.ini). Менеджер работает в приложении наравне с владельцем, но не назначает менеджера.",
+      pTeachers: "Учителя", pAddTeacher: "Добавить учителя", pTeacher: "Учитель", pSupport: "Саппорт-учитель",
+      pOff: "без доступа", pAll: "все группы", pG1: "группа", pG2: "группы", pG5: "групп", pFilled: "Отчёты недели: {d} из {n}",
+      pOwnerSub: "задан на компьютере центра", pAssign: "Назначить",
+      pTeachFoot: "Учитель узнаёт свой Telegram ID командой /myid в боте и присылает вам.",
+      pStudents: "Ученики", pInvites: "Ученики и приглашения", pStuFoot: "Ученик подключает кабинет по приглашению: его даёт учитель или вы в разделе «Ученики».",
+      pRoles: "Кто что может", pROwner: "всё, включая назначение менеджера", pRManager: "всё, кроме назначения менеджера",
+      pRTeacher: "свои группы: отчёты, домашние задания, ученики", pRSupport: "все группы центра", pRStudent: "только свой кабинет",
+      pStudent: "Ученик"
     },
     uz: {}
   });
@@ -122,21 +131,12 @@
 
   function full() { return !!SB.api() || demo; }        // руководитель всё делает в приложении
   function tabbar() {
-    var bar = document.getElementById("tabbar");
-    bar.innerHTML = "";
     var tabs = full()
       ? [["home", "home", t("oOverview")], ["students", "cap", t("oStudentsTab")], ["groups", "users", t("oGroups")],
-         ["teachers", "user", t("oTeachers")], ["more", "sliders", t("oMore")]]
+         ["teachers", "user", t("pPeople")], ["more", "sliders", t("oMore")]]
       : [["home", "home", t("oOverview")], ["teachers", "user", t("oTeachers")], ["groups", "users", t("oGroups")],
          ["stations", "map", t("oStations")]];
-    tabs.forEach(function (it) {
-      var b = el("button", "tab" + (tab === it[0] ? " active" : ""));
-      b.type = "button";
-      b.appendChild(SB.icon(it[1]));
-      b.appendChild(el("span", "tab-label", it[2]));
-      b.addEventListener("click", function () { go(it[0]); });
-      bar.appendChild(b);
-    });
+    SB.tabs(document.getElementById("tabbar"), tabs, tab, function (name) { go(name); });
   }
 
   function go(name, keepFilter) {
@@ -146,7 +146,7 @@
     tabbar();
     SB.setSave(t("save"), function () {}, false);
     SB.setBack(name === "home" ? null : function () { go("home"); });
-    if (name === "teachers") return teachersTab();
+    if (name === "teachers") return full() ? peopleTab() : teachersTab();
     if (name === "groups") return groupsTab();
     if (name === "stations") return stationsTab();
     if (name === "students") return studentsTab();
@@ -359,6 +359,89 @@
     stagger(list);
   }
 
+  // ---------------------------------------------------------------- люди и роли (руководитель в приложении)
+
+  function personRow(av, title, sub, value, onClick, dim, meta) {
+    var b = el(onClick ? "button" : "div", "cell person" + (dim ? " dim" : ""));
+    if (onClick) { b.type = "button"; b.addEventListener("click", function () { SB.haptic("select"); onClick(); }); }
+    b.appendChild(av);
+    var tx = el("span", "cell-text");
+    tx.appendChild(el("b", "", title));
+    if (sub) tx.appendChild(el("small", "", sub));
+    if (meta) tx.appendChild(el("span", "cell-meta" + (meta.warn ? " warn" : ""), meta.text));
+    b.appendChild(tx);
+    if (value) b.appendChild(el("span", "cell-value", value));
+    if (onClick) b.appendChild(SB.icon("chevron", "cell-chev"));
+    return b;
+  }
+  function tileIcon(name, tile) {
+    var ic = el("span", "cell-ic " + tile);
+    ic.appendChild(SB.icon(name));
+    return ic;
+  }
+  function section(box, title, footer, cls) {
+    var wrap = el("div", "form-section");
+    if (title) wrap.appendChild(el("div", "form-header", title));
+    var list = el("div", "group-list" + (cls ? " " + cls : ""));
+    wrap.appendChild(list);
+    if (footer) wrap.appendChild(el("div", "form-footer", footer));
+    box.appendChild(wrap);
+    return list;
+  }
+
+  function peopleTab() {
+    var box = screen();
+    head(box, t("pPeople"), addButton(t("oAddTeacher"), function () { SBAdmin.teacherSheet(null); }));
+    var wait = el("div", "loading");
+    wait.appendChild(SB.spinner("big"));
+    box.appendChild(wait);
+    SBAdmin.get(function (A) {
+      if (tab !== "teachers") return;
+      wait.remove();
+      // руководство
+      var lead = section(box, t("pLead"), t("pLeadFoot"));
+      lead.appendChild(personRow(tileIcon("shield", "tile-indigo"), t("pOwner"), A.owner ? t("pYou") : t("pOwnerSub"), ""));
+      var mgName = A.mg[0] ? A.mg[1] + (A.owner ? "" : " · " + t("pYou").toLowerCase()) : t("pNone");
+      lead.appendChild(personRow(tileIcon("user", "tile-purple"), t("pManager"), mgName,
+                                 A.owner && !A.mg[0] ? t("pAssign") : "", A.owner ? function () { SBAdmin.managerSheet(); } : null));
+      // учителя: роль, группы, отчёты недели
+      var teachers = A.t.slice().sort(function (a, b) { return (b[5] - a[5]) || a[2].localeCompare(b[2], "ru"); });
+      var list = section(box, t("pTeachers") + " · " + A.t.filter(function (x) { return x[5]; }).length, t("pTeachFoot"));
+      teachers.forEach(function (x) {
+        var idx = -1;
+        D.t.forEach(function (tc, i) { if (tc[0] === x[0]) idx = i; });
+        var n = 0, done = 0;
+        D.g.forEach(function (g) { if (idx >= 0 && g[G.tIdx] === idx) { n += g[G.n]; done += g[G.done]; } });
+        var role = x[4] === "support" ? t("pSupport") : t("pTeacher");
+        var parts = [role];
+        if (!x[5]) parts.push(t("pOff"));
+        else if (x[4] === "support") parts.push(t("pAll"));
+        else parts.push(x[6] + " " + SB.plural(x[6], [t("pG1"), t("pG2"), t("pG5")]));
+        var meta = x[5] && n ? { text: t("pFilled", { d: done, n: n }), warn: done < n } : null;
+        list.appendChild(personRow(SB.avatar(x[2], x[0]), x[2], parts.join(" · "), "",
+                                   function () { SBAdmin.teacherSheet(x[0]); }, !x[5], meta));
+      });
+      var add = el("button", "cell add-cell");
+      add.type = "button";
+      add.appendChild(tileIcon("plus", "tile-blue"));
+      add.appendChild(el("span", "cell-text", t("pAddTeacher")));
+      add.addEventListener("click", function () { SB.haptic("select"); SBAdmin.teacherSheet(null); });
+      list.appendChild(add);
+      // ученики
+      var stu = section(box, t("pStudents"), t("pStuFoot"));
+      stu.appendChild(personRow(tileIcon("cap", "tile-green"), t("pInvites"), "", D.k ? String(D.k[0]) : "",
+                                function () { go("students"); }));
+      // кто что может
+      var roles = section(box, t("pRoles"), null, "roles-list");
+      [["shield", "tile-indigo", "pOwner", "pROwner"], ["user", "tile-purple", "pManager", "pRManager"],
+       ["book", "tile-orange", "pTeacher", "pRTeacher"], ["lifebuoy", "tile-teal", "pSupport", "pRSupport"],
+       ["cap", "tile-green", "pStudent", "pRStudent"]].forEach(function (r) {
+        roles.appendChild(personRow(tileIcon(r[0], r[1] + " small"), t(r[2]), t(r[3])));
+      });
+      stagger(box);
+    });
+  }
+
   // ---------------------------------------------------------------- группы
 
   function groupsTab() {
@@ -477,6 +560,7 @@
     }
     if (!SB.api()) SB.splash(D.center || t("oTitle"));
     var startTab = (/[?&]tab=(\w+)/.exec(location.search) || [])[1];
+    if (startTab === "people" || startTab === "roles") startTab = "teachers";     // кнопка «Настроить роли»
     go(["home", "teachers", "groups", "stations", "students", "more"].indexOf(startTab) >= 0 ? startTab : "home");
   }, { view: "panel" });
 })();

@@ -27,9 +27,11 @@
   if (tg) { try { tg.ready(); tg.expand(); } catch (e) { /* ничего */ } }
   document.documentElement.setAttribute("data-theme", tg && tg.colorScheme === "dark" ? "dark" : "light");
 
+  var want = (/[?&]open=(\w+)/.exec(location.search) || [])[1];     // «roles» — кнопка «Настроить роли» в чате
   var open = function (role) {
     try { localStorage.setItem("sb:role", role); } catch (e) { /* ничего */ }
-    location.replace(PAGES[role] + "?api=" + encodeURIComponent(SB.api()));
+    location.replace(PAGES[role] + "?api=" + encodeURIComponent(SB.api()) +
+                     (role === "admin" && want === "roles" ? "&tab=people" : ""));
   };
 
   SB.apiCall("GET", "/api/me").then(function (me) {
@@ -48,6 +50,7 @@
     var last = null;
     try { last = localStorage.getItem("sb:role"); } catch (e) { /* ничего */ }
     if (roles.length === 1) return open(roles[0]);
+    if (want === "roles" && roles.indexOf("admin") >= 0) return open("admin");
     if (!pick && last && roles.indexOf(last) >= 0) return open(last);
     main.innerHTML = "";
     var head = el("div", "large-title");

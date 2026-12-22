@@ -28,8 +28,11 @@
     aOwnerOnly: "Назначает менеджера только владелец.", aRemind: "Напомнить учителям", aSummary: "Сводка недели в чат",
     aExport: "Отчёты в Excel (в чат)", aBackupNow: "Бэкап сейчас", aSubjectsAll: "Все предметы", aDisabled: "выключен",
     aPickFile: "Выберите файл .xlsx", aReading: "Читаю файл…", aSwitch: "Сменить раздел",
-    aAnnounce: "Разослать кнопку приложения",
-    aAnnounceAsk: "Отправить всем учителям, ученикам с кабинетом и менеджеру сообщение с кнопкой «Открыть приложение»? Старые кнопки под строкой ввода у них исчезнут."
+    aAnnounce: "Разослать кнопку приложения", aRole: "Роль", aRoleTeacher: "Учитель", aRoleSupport: "Саппорт",
+    aRoleHintT: "Видит только свои группы: отчёты, домашние задания, ученики.",
+    aRoleHintS: "Видит все группы центра и может заполнять отчёты в любой.", aTheirGroups: "Группы учителя",
+    aNoGroups: "Групп пока нет — назначьте учителя в карточке группы.",
+    aAnnounceAsk: "Отправить всем учителям, ученикам с кабинетом и менеджеру сообщение с кнопкой «Зайти в мини-приложение»? Старые кнопки под строкой ввода у них исчезнут."
   }, uz: {} });
 
   var WD = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
@@ -160,6 +163,36 @@
     box.value = function () { return chosen.map(Number).sort().join(","); };
     return box;
   }
+  // Сегменты iOS (выбор одного из двух-трёх): бегунок переезжает к выбранному
+  function segRow(options, value, onChange) {
+    var wrap = el("div", "form-row seg-row");
+    var seg = el("div", "seg2 glass-seg");
+    var ind = el("span", "seg-ind");
+    seg.appendChild(ind);
+    var buttons = [];
+    var place = function () {
+      var i = 0;
+      options.forEach(function (o, k) { if (o[0] === wrap.value) i = k; });
+      ind.style.width = "calc((100% - 4px) / " + options.length + ")";
+      ind.style.transform = "translateX(" + (i * 100) + "%)";
+      buttons.forEach(function (b, k) { b.classList.toggle("on", k === i); });
+    };
+    options.forEach(function (o) {
+      var b = el("button", "seg-btn", o[1]);
+      b.type = "button";
+      b.addEventListener("click", function () {
+        if (wrap.value === o[0]) return;
+        wrap.value = o[0]; SB.haptic("select"); place();
+        if (onChange) onChange(o[0]);
+      });
+      buttons.push(b);
+      seg.appendChild(b);
+    });
+    wrap.appendChild(seg);
+    wrap.value = value;
+    place();
+    return wrap;
+  }
   function primary(text, onClick) {
     var b = el("button", "btn", text);
     b.type = "button";
@@ -237,20 +270,32 @@
       var lang = selectRow(t("aLang"), [["ru", "Русский"], ["uz", "Oʻzbekcha"]], x ? x[3] : "ru");
       main.group.appendChild(lang);
       body.appendChild(main);
-      var roles = formGroup(null, t("aSupportHint"));
-      var support = switchRow(t("aSupport"), x && x[4] === "support");
-      roles.group.appendChild(support);
+      var start = x && x[4] === "support" ? "support" : "teacher";
+      var roles = formGroup(t("aRole"), start === "support" ? t("aRoleHintS") : t("aRoleHintT"));
+      var foot = roles.lastChild;
+      var role = segRow([["teacher", t("aRoleTeacher")], ["support", t("aRoleSupport")]], start, function (v) {
+        foot.textContent = v === "support" ? t("aRoleHintS") : t("aRoleHintT");
+      });
+      roles.group.appendChild(role);
       var active = null;
       if (x) { active = switchRow(t("aActive"), !!x[5]); roles.group.appendChild(active); }
       body.appendChild(roles);
+      if (x) {
+        var mine = A.g.filter(function (g) { return g[3] === x[0]; });
+        var grp = formGroup(t("aTheirGroups"), mine.length ? null : t("aNoGroups"));
+        mine.forEach(function (g) {
+          grp.group.appendChild(linkRow(null, "", g[1], subjectName(g[2]) + (daysText(g[6]) ? " · " + daysText(g[6]) : ""),
+                                        function () { groupSheet(g[0]); }));
+        });
+        body.appendChild(grp);
+      }
       body.appendChild(primary(x ? t("aSave") : t("aCreate"), function () {
         if (x) {
           send("teacher_edit", { id: x[0], name: name.input.value, lang: lang.input.value,
-                                 role: support.value ? "support" : "teacher", active: active.value ? 1 : 0 });
+                                 role: role.value, active: active.value ? 1 : 0 });
         } else {
           var id = parseInt(tg.input.value.replace(/\D/g, ""), 10);
-          send("teacher_add", { tg: isNaN(id) ? 0 : id, name: name.input.value, lang: lang.input.value,
-                                role: support.value ? "support" : "teacher" });
+          send("teacher_add", { tg: isNaN(id) ? 0 : id, name: name.input.value, lang: lang.input.value, role: role.value });
         }
       }));
     });
@@ -518,6 +563,7 @@
     demo: DEMO,
     get: function (done) {
       if (A) return done(A);
+      if (SB.demoMode && /[?&]manager\b/.test(location.search)) { A = JSON.parse(JSON.stringify(DEMO)); A.owner = 0; A.mg = [700001, "Сабина Менеджерова"]; return done(A); }
       if (SB.demoMode || !SB.api()) { A = DEMO; return done(A); }
       SB.apiView("admin").then(function (data) { A = data; done(A); })
         .catch(function () { SB.notice(false, t("apiOffline"), ""); });
@@ -527,6 +573,7 @@
     teacherSheet: function (id) { window.SBAdmin.get(function () { teacherSheet(id); }); },
     teacherIdByTg: function (tg) { var x = A && A.t.filter(function (r) { return r[1] === tg; })[0]; return x ? x[0] : null; },
     moreTab: function (box) { window.SBAdmin.get(function () { moreTab(box); }); },
+    managerSheet: function () { window.SBAdmin.get(function () { managerSheet(); }); },
     teachers: function () { return A ? A.t : []; },
     groupName: function (id) { var g = A && A.g.filter(function (x) { return x[0] === id; })[0]; return g ? g[1] : ""; },
     labels: { days: daysText, date: dmy, teacher: function (id) { return A ? teacherName(id) : ""; }, stage: function (id) { var s = A && stageOf(id); return s ? s[1] : ""; } }

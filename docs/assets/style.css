@@ -1,7 +1,7 @@
 /*
  * Стили всех приложений и форм — в одном файле.
  *
- * Версия 3.1 — в стиле iOS (по просьбе владельца): системный шрифт Apple (SF Pro) на iPhone и
+ * Версия 3.1 — в стиле iOS, 3.2 — «жидкое стекло» iOS 26 (слой в конце файла) — по просьбе владельца: системный шрифт Apple (SF Pro) на iPhone и
  * Mac, на Android и Windows — Inter с оптическими размерами (самый близкий к SF открытый шрифт,
  * лежит на сайте, лицензия SIL OFL — fonts/OFL-Inter.txt). Цвета — системные цвета iOS,
  * сгруппированные списки (как «Настройки»), большие заголовки, полупрозрачные размытые панели,
@@ -1809,3 +1809,308 @@ html[data-nav="tab"]::view-transition-new(root) { animation: 200ms var(--ease) 6
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20'%3E%3Cpath d='M10 2L2 10l8 8' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / contain; }
 .wk-hero { border-radius: 16px; }
 .wk-hero h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.5px; }
+
+/* =====================================================================================
+   Версия 3.2 — «жидкое стекло» (как iOS 26). Слой идёт последним.
+
+   Как устроено, чтобы было и красиво, и быстро на слабых телефонах:
+   • под всем — мягкий цветной фон (неподвижный). Он уже размыт, поэтому карточкам не нужно
+     настоящее размытие: им хватает полупрозрачной белой заливки, светлой кромки и мягкой тени;
+   • настоящее размытие (backdrop-filter) — только у того, что плавает над содержимым:
+     нижнее меню, компактная шапка, шторки, плашки ответа, круглые кнопки шапки;
+   • в «Уменьшить прозрачность» (настройка телефона) и в старых браузерах всё становится сплошным.
+   ===================================================================================== */
+
+:root {
+  --bg: #eef1f6;
+  --blob-1: rgba(64, 140, 255, 0.38);
+  --blob-2: rgba(255, 128, 186, 0.28);
+  --blob-3: rgba(52, 204, 182, 0.28);
+  --blob-4: rgba(255, 184, 96, 0.3);
+
+  --surface: rgba(255, 255, 255, 0.6);          /* карточки и списки — матовое стекло */
+  --surface-2: rgba(255, 255, 255, 0.4);
+  --glass-strong: rgba(255, 255, 255, 0.8);
+  --glass-rim: rgba(255, 255, 255, 0.9);           /* светлая кромка сверху */
+  --glass-line: rgba(255, 255, 255, 0.6);          /* тонкий светлый контур */
+  --glass-shadow: 0 1px 1px rgba(20, 30, 60, 0.03), 0 8px 24px rgba(20, 30, 60, 0.06);
+
+  --chrome: rgba(250, 251, 253, 0.56);             /* плавающие панели (с размытием) */
+  --chrome-solid: rgba(248, 249, 252, 0.96);
+  --chrome-line: rgba(255, 255, 255, 0.75);
+  --chrome-low: rgba(255, 255, 255, 0.25);
+  --chrome-shadow: 0 12px 40px rgba(20, 30, 60, 0.16), 0 2px 8px rgba(20, 30, 60, 0.06);
+  --blur: saturate(190%) blur(24px);
+  --lens: rgba(20, 30, 60, 0.07);
+  --lens-rim: rgba(255, 255, 255, 0.85);
+  --sheet: rgba(244, 246, 250, 0.84);
+
+  --fill: rgba(120, 125, 140, 0.13);
+  --fill-2: rgba(120, 125, 140, 0.2);
+  --line: rgba(60, 60, 67, 0.12);
+  --line-strong: rgba(60, 60, 67, 0.2);
+  --material: var(--chrome);
+
+  --radius: 22px;
+  --radius-sm: 14px;
+}
+html[data-theme="dark"] {
+  --bg: #07080c;
+  --blob-1: rgba(40, 110, 255, 0.34);
+  --blob-2: rgba(176, 72, 255, 0.24);
+  --blob-3: rgba(0, 176, 160, 0.2);
+  --blob-4: rgba(255, 120, 60, 0.14);
+
+  --surface: rgba(44, 46, 54, 0.56);
+  --surface-2: rgba(70, 72, 82, 0.5);
+  --glass-strong: rgba(58, 60, 70, 0.78);
+  --glass-rim: rgba(255, 255, 255, 0.16);
+  --glass-line: rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
+
+  --chrome: rgba(34, 36, 42, 0.52);
+  --chrome-solid: rgba(28, 29, 34, 0.97);
+  --chrome-line: rgba(255, 255, 255, 0.14);
+  --chrome-low: rgba(255, 255, 255, 0.04);
+  --chrome-shadow: 0 14px 44px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --lens: rgba(255, 255, 255, 0.12);
+  --lens-rim: rgba(255, 255, 255, 0.22);
+  --sheet: rgba(30, 31, 37, 0.82);
+
+  --fill: rgba(140, 142, 156, 0.2);
+  --fill-2: rgba(140, 142, 156, 0.3);
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.13);
+}
+
+/* ---------- цветной фон под стеклом ---------- */
+html { background: var(--bg); }
+body { background: transparent; min-height: 100vh; }
+body::before {
+  content: ""; position: fixed; inset: -12vh -12vw; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(44% 30% at 14% 26%, var(--blob-1), transparent 72%),
+    radial-gradient(40% 28% at 94% 18%, var(--blob-2), transparent 72%),
+    radial-gradient(48% 32% at 84% 72%, var(--blob-3), transparent 72%),
+    radial-gradient(44% 30% at 6% 90%, var(--blob-4), transparent 72%),
+    var(--bg);
+}
+
+/* ---------- матовое стекло: карточки, списки, формы ---------- */
+.card, .srow, .choice, .action-row, .hintrow, .krow, .trow, .gcard, .s-group, .task, .hw-row, .mission, .kpi, .ktile,
+.wk-hero, .skill-head, .qcard, .opt-card, .star-toggle, .goal-box, .section-banner, .mini-node, .srow-lv, .tstud,
+.s-next, .rank-panel, .lesson-list, .u-list, .date, .slist, .group-list, .hw-list, .form-group, .empty-state, .hero2,
+.qtile, .excel-preview, .teacher-note, .opt, .tile, .u-select {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 0.5px var(--glass-line), inset 0 1px 0 var(--glass-rim), var(--glass-shadow);
+}
+.slist > .srow, .group-list > .cell, .hw-list > .hw-row, .lesson-list > .lesson, .u-list > .u-row {
+  background: transparent; box-shadow: none;
+}
+.hero2, .rank-panel, .wk-hero { border-radius: 28px; }
+.qtile { border-radius: 24px; }
+.slist, .group-list, .hw-list, .form-group, .lesson-list { border-radius: var(--radius); }
+.slist > .srow:not(:last-child)::after, .group-list > .cell:not(:last-child)::after, .hw-list > .hw-row:not(:last-child)::after,
+.form-group > *:not(:last-child)::after { background: var(--line-strong); }
+.srow:active, .krow:active, .trow:active, .action-row:active, .choice:active, .cell:active, .s-next:active,
+.gcard.tappable:active, .hw-row.tappable:active, .u-row:active, .lesson:active, .link-row:active, .qtile:active {
+  background: var(--fill); transition-duration: 0ms;
+}
+.qtile { transition: transform var(--d-m) var(--ease-spring), background var(--d-s) var(--ease); }
+.qtile:active { transform: scale(0.97); }
+.opt.sel, .tile.sel, .opt-card.on, .choice.selected { box-shadow: inset 0 0 0 2px var(--accent), var(--glass-shadow); }
+.opt.right { box-shadow: inset 0 0 0 2px var(--t-green); }
+.opt.wrong { box-shadow: inset 0 0 0 2px var(--t-red); }
+
+/* значки-плитки — с глянцем, как иконки iOS 26 */
+.cell-ic, .qicon, .mission-ic, .s-next-ic, .notice-ic, .lesson-num {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 62%);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.55), inset 0 -0.5px 0 rgba(0, 0, 0, 0.12), 0 2px 6px rgba(20, 30, 60, 0.12);
+}
+.cell-ic { border-radius: 11px; }
+.cell-ic.small { border-radius: 8px; }
+
+/* ---------- плавающее стекло (с настоящим размытием) ---------- */
+.tabbar, .compact-bar, .bsheet, .notice, .hud, .nav-add, .hubbar button, .sheet-x, .lesson-foot, .save-bar {
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+}
+
+/* ---------- нижнее меню: стеклянная капсула над содержимым, выбранная вкладка — линза ---------- */
+body.with-tabs main { padding-bottom: calc(118px + env(safe-area-inset-bottom)); }
+.tabbar {
+  left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); max-width: 520px; margin: 0 auto;
+  padding: 5px; border: 0; border-radius: 34px; background: var(--chrome);
+  box-shadow: inset 0 0 0 0.5px var(--chrome-line), inset 0 1px 1px var(--glass-rim), inset 0 -1px 1px var(--chrome-low),
+              var(--chrome-shadow);
+  transition: transform var(--d-l) var(--ease), opacity var(--d-m) var(--ease);
+}
+.tabbar::after { /* блик сверху, как на стекле */
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0) 46%);
+}
+html[data-theme="dark"] .tabbar::after { background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 46%); }
+.tabbar.hidden { display: flex !important; transform: translateY(calc(100% + 40px)); opacity: 0; pointer-events: none; }
+.tabs-inner { position: relative; display: flex; width: 100%; max-width: none; }
+.tab { z-index: 1; flex: 1; max-width: none; min-height: 56px; padding: 7px 2px 6px; gap: 2px; border-radius: 28px;
+       color: var(--text); font-size: 10.5px; font-weight: 600; letter-spacing: 0; }
+html[data-theme="dark"] .tab { color: var(--text); }
+.tab .ic { width: 25px; height: 25px; transition: transform var(--d-m) var(--ease-spring); }
+.tab .ic svg { stroke-width: 1.9; }
+.tab.active { color: var(--accent); }
+html[data-theme="dark"] .tab.active { color: var(--accent-dark); }
+.tab.active .ic svg { stroke-width: 2.3; }
+.tab:active .ic { transform: scale(0.84); transition-duration: var(--d-xs); }
+.tabbar .tab-ind {
+  display: block !important; position: absolute; top: 0; bottom: 0; left: 0; height: auto; width: 0; border-radius: 28px;
+  background: var(--lens); box-shadow: inset 0 0 0 0.5px var(--lens-rim), inset 0 1px 0 var(--lens-rim);
+  transition: transform 560ms var(--ease-spring), width 560ms var(--ease-spring), opacity var(--d-s) var(--ease);
+  pointer-events: none;
+}
+.tabbar.still .tab-ind { transition: none; }
+.tab-dot { top: 3px; right: calc(50% - 24px); box-shadow: 0 0 0 2px var(--chrome-solid); }
+html[data-nav="tab"] .tabbar { view-transition-name: tabbar; }
+::view-transition-old(tabbar) { display: none; }
+::view-transition-new(tabbar) { animation: none; }
+
+/* ---------- шапка: большой заголовок уезжает, сверху проявляется компактная стеклянная ---------- */
+.tabhead { position: relative; top: auto; z-index: 1; background: transparent !important; box-shadow: none !important;
+           -webkit-backdrop-filter: none !important; backdrop-filter: none !important; margin: 0 0 10px; padding: 10px 0 6px; }
+body.scrolled .tabhead h1 { font-size: 34px; }
+.compact-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 30; height: 46px; padding: 0 64px;
+  display: flex; align-items: center; justify-content: center; pointer-events: none;
+  font-size: 17px; font-weight: 600; letter-spacing: -0.3px; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: var(--chrome);
+  -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent); mask-image: linear-gradient(180deg, #000 70%, transparent);
+  opacity: 0; transform: translateY(-8px); transition: opacity var(--d-m) var(--ease), transform var(--d-m) var(--ease);
+}
+body.scrolled .compact-bar { opacity: 1; transform: none; }
+
+/* круглые кнопки шапки и «назад» — стеклянные */
+.nav-add, .sheet-x {
+  width: 38px; height: 38px; background: var(--chrome); color: var(--accent);
+  box-shadow: inset 0 0 0 0.5px var(--chrome-line), inset 0 1px 0 var(--glass-rim), 0 4px 14px rgba(20, 30, 60, 0.1);
+  transition: transform var(--d-m) var(--ease-spring);
+}
+.nav-add:active, .sheet-x:active { transform: scale(0.9); }
+.hubbar button { border-radius: 999px; padding: 7px 14px 7px 10px; background: var(--chrome);
+  box-shadow: inset 0 0 0 0.5px var(--chrome-line), inset 0 1px 0 var(--glass-rim), 0 4px 14px rgba(20, 30, 60, 0.08); }
+
+/* ---------- кнопки: капсулы ---------- */
+.btn { position: relative; overflow: hidden; border-radius: 999px; min-height: 52px;
+       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 -1px 0 rgba(0, 0, 0, 0.1), 0 8px 20px rgba(0, 113, 227, 0.26);
+       transition: transform var(--d-m) var(--ease-spring), box-shadow var(--d-m) var(--ease), opacity var(--d-s); }
+.btn::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+               background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 32%); }
+.btn:active { transform: scale(0.97); opacity: 1; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 3px 10px rgba(0, 113, 227, 0.22); }
+.btn.ghost, .btn.tinted, .btn.destructive, .btn[disabled] {
+  background: var(--glass-strong); color: var(--accent-dark);
+  box-shadow: inset 0 0 0 0.5px var(--glass-line), inset 0 1px 0 var(--glass-rim), var(--glass-shadow);
+}
+.btn.destructive { color: var(--absent-dark); }
+.btn[disabled] { color: var(--muted-2); }
+.btn.ghost::before, .btn.tinted::before, .btn.destructive::before, .btn[disabled]::before { display: none; }
+.small-btn, .icon-btn { background: var(--glass-strong);
+  box-shadow: inset 0 0 0 0.5px var(--glass-line), inset 0 1px 0 var(--glass-rim), 0 2px 8px rgba(20, 30, 60, 0.06); }
+.icon-btn.quiet { background: transparent; box-shadow: none; }
+.mission .btn { min-height: 38px; }
+
+/* ---------- капсулы-фильтры, сегменты, поля ---------- */
+.fchip, .tchip, .chip, .gchip, .kchip, .hchip, .group-chip {
+  background: var(--surface); box-shadow: inset 0 0 0 0.5px var(--glass-line), inset 0 1px 0 var(--glass-rim);
+}
+.fchip, .tchip, .chip, .gchip { transition: background var(--d-s) var(--ease), color var(--d-s) var(--ease), transform var(--d-m) var(--ease-spring); }
+.fchip:active, .tchip:active, .chip:active, .gchip:active { transform: scale(0.95); }
+.fchip.on, .tchip.on, .chip.on, .gchip.on, .bsheet .chip.on {
+  background: var(--accent); color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 4px 12px rgba(0, 122, 255, 0.28);
+}
+.kchip.learned { background: var(--ok-soft); } .kchip.unclear { background: var(--late-soft); }
+.hchip.soon { background: var(--late-soft); }
+.mini-chip { border-radius: 7px; }
+.seg, .seg2, .levels, .tri, .lvb { background: var(--fill); border-radius: 999px; padding: 3px; }
+.seg button, .seg-btn, .lv, .tri button { border-radius: 999px; }
+.seg button.on, .seg2 .seg-ind {
+  background: var(--glass-strong); border-radius: 999px;
+  box-shadow: inset 0 0 0 0.5px var(--glass-line), inset 0 1px 0 var(--glass-rim), 0 3px 10px rgba(20, 30, 60, 0.12);
+}
+.seg2 .seg-ind { top: 3px; bottom: 3px; left: 3px; transition: transform 520ms var(--ease-spring), width 520ms var(--ease-spring); }
+.seg-row { padding: 8px 12px; }
+.seg-row .seg2 { width: 100%; margin: 0; }
+.seg-row .seg-btn { min-height: 34px; font-size: 15px; font-weight: 600; }
+.switch::after { box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15), 0 0 0 0.5px rgba(0, 0, 0, 0.04), inset 0 1px 0 #fff; }
+textarea, input[type="text"], input[type="search"], input[type="time"], input[type="date"], select, .search-field, .u-search {
+  background-color: var(--fill); border-radius: 14px;
+}
+.search-field, .u-search { border-radius: 999px; min-height: 40px; }
+.bsheet textarea, .bsheet input[type="text"] { background: var(--surface); }
+
+/* ---------- шторки: парящее стекло со скруглением как у экрана ---------- */
+.bsheet-back { background: rgba(10, 14, 30, 0.22); }
+html[data-theme="dark"] .bsheet-back { background: rgba(0, 0, 0, 0.45); }
+.bsheet {
+  left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-width: 584px; max-height: 88vh;
+  padding: 8px 16px 18px; border-radius: 36px; background: var(--sheet);
+  box-shadow: inset 0 0 0 0.5px var(--chrome-line), inset 0 1px 1px var(--glass-rim), 0 20px 60px rgba(10, 14, 30, 0.28);
+  animation: glassUp 520ms var(--ease) both;
+}
+@keyframes glassUp { from { transform: translateY(calc(100% + 48px)); } to { transform: none; } }
+.bsheet.out { transform: translateY(calc(100% + 48px)); transition: transform 260ms var(--ease-out); }
+.bsheet-grip { width: 36px; height: 5px; border-radius: 3px; background: var(--fill-2); margin: 0 auto 6px; }
+.bsheet-title { margin: 4px 44px 14px; text-align: center; font-size: 17px; font-weight: 600; min-height: 22px; }
+.sheet-x { position: absolute; top: 12px; right: 12px; z-index: 2; border: 0; border-radius: 50%; color: var(--muted);
+           display: flex; align-items: center; justify-content: center; cursor: pointer; width: 34px; height: 34px; }
+.sheet-x .ic { width: 16px; height: 16px; }
+.sheet-x .ic svg { stroke-width: 2.8; }
+.bsheet-body { padding: 0 2px 4px; margin: 0 -2px; }
+
+/* ---------- плашка ответа бота и индикатор ---------- */
+.notice, .hud {
+  background: var(--chrome); border-radius: 26px;
+  box-shadow: inset 0 0 0 0.5px var(--chrome-line), inset 0 1px 1px var(--glass-rim), var(--chrome-shadow);
+}
+.hud { border-radius: 24px; }
+
+/* ---------- нижние панели урока и кнопки «Сохранить» вне Telegram ---------- */
+.lesson-foot { background: var(--chrome); margin: 0 -16px; padding-left: 16px; padding-right: 16px;
+               -webkit-mask-image: linear-gradient(180deg, transparent, #000 18px); mask-image: linear-gradient(180deg, transparent, #000 18px); }
+.save-bar { background: var(--chrome); -webkit-mask-image: linear-gradient(180deg, transparent, #000 22px);
+            mask-image: linear-gradient(180deg, transparent, #000 22px); padding-top: 22px; }
+body.with-tabs:not(.in-form) .save-bar { bottom: calc(80px + env(safe-area-inset-bottom)); background: transparent;
+  -webkit-mask-image: none; mask-image: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* ---------- раздел «Люди» (роли) ---------- */
+.person { min-height: 62px; }
+.person .avatar { width: 40px; height: 40px; flex: none; font-size: 15px; }
+.person.dim .cell-text b, .person.dim .avatar { opacity: 0.5; }
+.cell-value { color: var(--muted); font-size: 17px; flex: none; }
+.add-cell .cell-text { color: var(--accent-dark); font-size: 17px; }
+.add-cell { min-height: 52px; }
+.form-header { text-transform: none; }
+
+/* ---------- старые браузеры и «Уменьшить прозрачность» ---------- */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .tabbar, .compact-bar, .notice, .hud, .nav-add, .sheet-x, .hubbar button, .lesson-foot, .save-bar { background: var(--chrome-solid); }
+  .bsheet { background: var(--chrome-solid); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  body::before { display: none; }
+  :root { --surface: #ffffff; --chrome: var(--chrome-solid); --sheet: #f2f2f7; }
+  html[data-theme="dark"] { --surface: #1c1c1e; --chrome: var(--chrome-solid); --sheet: #1c1c1e; }
+  .tabbar, .compact-bar, .bsheet, .notice, .hud, .nav-add, .hubbar button, .sheet-x, .lesson-foot, .save-bar {
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabbar .tab-ind, .seg2 .seg-ind, .compact-bar, .tabbar { transition: none; }
+}
+.roles-list .cell-text small { white-space: normal; }
+.roles-list .person { min-height: 56px; align-items: flex-start; }
+.roles-list .cell-ic { margin-top: 2px; }
+.person .cell-meta { margin-top: 2px; }
+.roles-list > .cell:not(:last-child)::after { left: 60px; }
+.person .cell-value { font-size: 17px; }
+.person:not(.dim) .cell-value { color: var(--muted); }
+.form-row .form-input, .form-row .form-select { min-height: 28px; height: 28px; padding: 0; border: 0; resize: none; }
+.form-value { max-width: 48%; }

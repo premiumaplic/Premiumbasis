@@ -201,7 +201,7 @@ def url(con, conf, student, today: date | None = None) -> str | None:
 def keyboard(con, conf, student, today: date | None = None) -> ReplyKeyboardMarkup:
     lang = lang_of(student)
     link = url(con, conf, student, today)
-    rows = [[KeyboardButton(text=t("btn_cabinet", lang), web_app=WebAppInfo(url=link))]] if link else []
+    rows = [[KeyboardButton(text=t("btn_enter_app", lang), style="primary", web_app=WebAppInfo(url=link))]] if link else []
     rows.append([KeyboardButton(text=t("btn_refresh", lang))])
     return ReplyKeyboardMarkup(resize_keyboard=True, is_persistent=True, keyboard=rows,
                                input_field_placeholder=t("student_placeholder", lang))

@@ -28,9 +28,13 @@ def test_group_chat_is_ignored(chat):
 
 
 def test_owner_menu_and_add_teacher(chat, con):
+    # /start: одно сообщение и кнопка приложения, меню из кнопок в чате нет
     calls = run(chat.send(OWNER, "/start"))
-    assert "Меню владельца" in last_text(calls)
-    assert "👩‍🏫 Учителя" in buttons(calls)
+    assert not buttons(calls) and "Здравствуйте" in last_text(calls)
+    assert calls[-1].reply_markup.keyboard[0][0].text == "Зайти в мини-приложение"
+    # запасное меню (если связь с ботом не запущена) — только по команде /menu
+    calls = run(chat.send(OWNER, "/menu"))
+    assert "Запасное меню" in last_text(calls) and "👩‍🏫 Учителя" in buttons(calls)
     run(chat.press(OWNER, "a:t_add:0:0"))
     assert "Нужны только цифры" in last_text(run(chat.send(OWNER, "двенадцать")))
     run(chat.send(OWNER, "600001"))
@@ -442,8 +446,8 @@ def test_owner_panel_keyboard_and_commands(chat, con):
     dump = json.dumps(data, ensure_ascii=False)
     assert data["f"] == "owner" and data["g"][0][6:8] == [2, 1] and data["g"][0][14] == 1
     assert "Каримов" not in dump and "Ахмедова" not in dump and data["t"][0][1] == "Дилноза А."
-    assert "Меню владельца" in last_text(calls)
-    assert "Меню владельца" in last_text(run(chat.send(OWNER, "☰ Меню владельца")))
+    assert "Меню владельца" not in str(calls)
+    assert "Запасное меню" in last_text(run(chat.send(OWNER, "☰ Меню владельца")))   # старая кнопка в чате
     # команда «напомнить»: учитель получает список, повтор той же команды не выполняется
     payload = {"t": "o_remind", "u": "11111111-1111-4111-8111-111111111111"}
     calls = _form(chat, OWNER, payload)
@@ -464,11 +468,11 @@ def test_owner_who_teaches_gets_both(chat, con):
     calls = run(chat.send(OWNER, "🔄 Обновить"))
     kb = calls[-1].reply_markup
     texts = [b.text for row in kb.keyboard for b in row]
-    assert "📊 Панель центра" in texts and any(x.startswith("📱 11-Б") for x in texts)
+    assert "Зайти в мини-приложение" in texts and any(x.startswith("📱 11-Б") for x in texts)
     # форма учителя от владельца-учителя обрабатывается как форма учителя
     calls = _form(chat, OWNER, {"t": "tp", "g": gid, "text": "Present Simple"})
     assert "Сохранено: тема 11-Б" in last_text(calls)
-    assert any(b.text == "📊 Панель центра" for row in calls[-1].reply_markup.keyboard for b in row)
+    assert any(b.text == "Зайти в мини-приложение" for row in calls[-1].reply_markup.keyboard for b in row)
     assert sid
 
 

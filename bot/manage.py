@@ -21,7 +21,7 @@ from bot.payload import SEND_DATA_LIMIT, byte_size, encode_param
 
 STUDENTS_LIMIT = 7000    # символов ссылки (Telegram принимает до 8000 — проверено на этапе 0)
 OPS_MAX = 40
-BTN_STUDENTS = "🎓 Ученики центра"
+BTN_STUDENTS = "Ученики центра"
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 
@@ -77,7 +77,7 @@ def buttons(con, conf) -> list[KeyboardButton]:
     links = urls(con, conf)
     if len(links) == 1:
         return [KeyboardButton(text=BTN_STUDENTS, web_app=WebAppInfo(url=links[0]))]
-    return [KeyboardButton(text=f"🎓 Ученики {i + 1}/{len(links)}", web_app=WebAppInfo(url=x))
+    return [KeyboardButton(text=f"Ученики {i + 1}/{len(links)}", web_app=WebAppInfo(url=x))
             for i, x in enumerate(links)]
 
 

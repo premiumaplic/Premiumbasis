@@ -25,17 +25,15 @@ router = Router(name="student")
 async def send_cabinet(message: Message, con, conf, student) -> None:
     lang = cabinet.lang_of(student)
     first = student["full_name"].split()[0]
-    if launch.api_mode(conf):
-        text = t("hello_name", lang, name=first)
-        if not repo.active_student_groups(con, student["id"]):
-            text += "\n\n" + t("student_no_groups", lang)
-        if lang == "uz":
-            await launch.set_menu(message.bot, conf, message.chat.id, "uz")
-        return await launch.send_open(message, conf, lang, text)
-    text = t("student_hello", lang, name=first)
+    text = t("hello_name", lang, name=first)
     if not repo.active_student_groups(con, student["id"]):
         text += "\n\n" + t("student_no_groups", lang)
-    await message.answer(text, reply_markup=cabinet.keyboard(con, conf, student))
+    if launch.api_mode(conf):
+        if lang == "uz":
+            await launch.set_menu(message.bot, conf, message.chat.id, "uz")
+        return await launch.send_open(message, conf, lang, text, con=con)
+    # запасной режим: кнопка под строкой ввода
+    await message.answer(text + "\n\n" + t("student_press", lang), reply_markup=cabinet.keyboard(con, conf, student))
 
 
 @router.message(CommandStart(deep_link=True, magic=F.args.startswith("s_")))

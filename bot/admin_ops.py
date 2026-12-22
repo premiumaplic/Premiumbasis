@@ -123,27 +123,34 @@ def _apply(con, conf, actor, real_owner, op, d, today) -> Done:
         if row is None:
             _bad("Учитель не найден.")
         changes = []
+        name = row["name"]
         if "name" in d:
             name = _text(d["name"], 2, 60) or _bad("Имя учителя — от 2 до 60 знаков.")
-            con.execute("UPDATE teachers SET name = ? WHERE id = ?", (name, row["id"]))
-            repo.audit(con, actor, "teacher_name", f"teacher:{row['id']}")
-            changes.append("имя")
+            if name != row["name"]:
+                con.execute("UPDATE teachers SET name = ? WHERE id = ?", (name, row["id"]))
+                repo.audit(con, actor, "teacher_name", f"teacher:{row['id']}")
+                changes.append("имя")
         if "lang" in d:
             if d["lang"] not in ("ru", "uz"):
                 _bad("Язык — русский или узбекский.")
-            repo.set_teacher_lang(con, actor, row["id"], d["lang"])
-            changes.append("язык")
+            if d["lang"] != row["lang"]:
+                repo.set_teacher_lang(con, actor, row["id"], d["lang"])
+                changes.append("язык: " + ("узбекский" if d["lang"] == "uz" else "русский"))
         if "role" in d:
             if d["role"] not in repo.ROLES:
                 _bad("Неизвестная роль.")
-            repo.set_teacher_role(con, actor, row["id"], d["role"])
-            changes.append("роль")
+            if d["role"] != (row["role"] if "role" in row.keys() else "teacher"):
+                repo.set_teacher_role(con, actor, row["id"], d["role"])
+                changes.append("роль: " + ("саппорт-учитель, видит все группы" if d["role"] == "support" else "учитель своих групп"))
         if "active" in d:
             if d["active"] not in (0, 1) or isinstance(d["active"], bool):
                 _bad("Данные повреждены.")
-            repo.set_teacher_active(con, actor, row["id"], bool(d["active"]))
-            changes.append("включён" if d["active"] else "отключён")
-        return Done(True, f"{row['name']}: " + (", ".join(changes) or "без изменений") + ".")
+            if bool(d["active"]) != bool(row["active"]):
+                repo.set_teacher_active(con, actor, row["id"], bool(d["active"]))
+                changes.append("доступ к боту открыт" if d["active"] else "доступ к боту закрыт")
+        if not changes:
+            return Done(True, f"{name}: ничего не изменилось.")
+        return Done(True, f"{name} — " + "; ".join(changes) + ".")
 
     if op in ("group_add", "group_edit"):
         g = None

@@ -283,15 +283,16 @@
       topicPlaceholder: "Например: Present Simple, неправильные глаголы",
       notInTelegram: "Это просмотр формы. Сохранять можно только из Telegram.",
       apiSaving: "Сохраняю…", apiSaved: "Сохранено", apiRejected: "Не сохранено", apiLoading: "Загрузка…",
-      apiOffline: "Нет связи с ботом. Компьютер центра выключен или нет интернета.",
+      apiOffline: "Нет связи с ботом: компьютер центра выключен, нет интернета или кнопка устарела. Откройте приложение кнопкой «Приложение» слева от строки ввода.",
       apiQueued: "Нет связи с ботом — сохранено на телефоне. Отправится само, когда бот будет в сети.",
       apiCached: "Показаны данные с прошлого открытия.", apiRetry: "Повторить", apiReopen: "Откройте приложение заново кнопкой в чате с ботом.",
       apiSent: "Отправлено боту: {n}",
+      close: "Закрыть",
       broken: "Данные в ссылке повреждены. Откройте форму кнопкой в чате бота.",
       noData: "Откройте форму кнопкой в чате бота.",
       demo: "Демо: все имена выдуманы",
       exam: "Экзамен", decision: "Решение по станции", passScore: "Проходной балл: {p} из {m}",
-      scoresUnset: "Владелец ещё не задал проходной и максимальный балл для этой станции. Попросите его: меню → «Баллы экзаменов».",
+      scoresUnset: "Владелец ещё не задал проходной и максимальный балл для этой станции. Попросите его: приложение → «Ещё» → «Баллы экзаменов».",
       moves: "Переходит", repeat: "Повтор", stays: "Остаётся", changeDecision: "Изменить решение",
       reason: "Причина (обязательно)", reasonPh: "Почему решение отличается от балла",
       otherStage: "на другой станции", path: "Путь после B2", later: "Позже",
@@ -336,10 +337,11 @@
       topicPlaceholder: "Masalan: Present Simple, notoʻgʻri feʼllar",
       notInTelegram: "Bu shaklni koʻrish. Faqat Telegram orqali saqlash mumkin.",
       apiSaving: "Saqlanmoqda…", apiSaved: "Saqlandi", apiRejected: "Saqlanmadi", apiLoading: "Yuklanmoqda…",
-      apiOffline: "Bot bilan aloqa yoʻq. Markaz kompyuteri oʻchiq yoki internet yoʻq.",
+      apiOffline: "Bot bilan aloqa yoʻq: markaz kompyuteri oʻchiq, internet yoʻq yoki tugma eskirgan. Ilovani yozish maydonining chap tomonidagi «Ilova» tugmasi bilan oching.",
       apiQueued: "Bot bilan aloqa yoʻq — telefonda saqlandi. Bot ishga tushganda oʻzi yuboriladi.",
       apiCached: "Oldingi ochilishdagi maʼlumotlar koʻrsatilmoqda.", apiRetry: "Qayta urinish", apiReopen: "Ilovani bot chatidagi tugma orqali qayta oching.",
       apiSent: "Botga yuborildi: {n}",
+      close: "Yopish",
       broken: "Havoladagi maʼlumotlar buzilgan. Shaklni bot chatidagi tugma orqali oching.",
       noData: "Shaklni bot chatidagi tugma orqali oching.",
       demo: "Demo: barcha ismlar oʻylab topilgan",
@@ -908,6 +910,7 @@
     award: '<circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 22l5-3 5 3-1.5-8"/>',
     lifebuoy: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6"/>',
     next: '<path d="M9 6l6 6-6 6"/>',
+    shield: '<path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6L12 3z"/><path d="M9 12l2.2 2.2L15.5 10"/>',
     prev: '<path d="M15 6l-6 6 6 6"/>'
   };
   function icon(name, cls) {
@@ -1083,7 +1086,12 @@
     var panel = el("div", "bsheet");
     panel.setAttribute("role", "dialog");
     panel.appendChild(el("div", "bsheet-grip"));
-    if (title) panel.appendChild(el("div", "bsheet-title", title));
+    var x = el("button", "sheet-x");
+    x.type = "button";
+    x.setAttribute("aria-label", t("close"));
+    x.appendChild(icon("close"));
+    panel.appendChild(x);
+    panel.appendChild(el("div", "bsheet-title", title || ""));
     var body = el("div", "bsheet-body");
     panel.appendChild(body);
     document.body.appendChild(back);
@@ -1100,6 +1108,7 @@
     var prevBack = backHandler;
     setBack(close);
     back.addEventListener("click", close);
+    x.addEventListener("click", function () { haptic("select"); close(); });
     // свайп вниз за шторку
     var y0 = null, dy = 0;
     panel.addEventListener("touchstart", function (e) {
@@ -1129,7 +1138,76 @@
     return t("agoDays", { n: days });
   }
 
+  // Нижнее меню «жидкое стекло»: капсула над содержимым, выбранную вкладку отмечает линза.
+  // Меню строится один раз; при смене вкладки линза переезжает (пружиной), а не перерисовывается.
+  // items: [[ключ, значок, подпись, число на значке]]
+  function tabs(bar, items, active, onPick) {
+    if (!bar) return;
+    var sig = items.map(function (x) { return x[0] + ":" + x[2]; }).join("|");
+    var inner = bar.querySelector(".tabs-inner");
+    if (!inner || bar.getAttribute("data-sig") !== sig) {
+      bar.innerHTML = "";
+      bar.setAttribute("data-sig", sig);
+      bar.classList.add("still");
+      inner = el("div", "tabs-inner");
+      inner.appendChild(el("span", "tab-ind"));
+      items.forEach(function (x) {
+        var b = el("button", "tab");
+        b.type = "button";
+        b.setAttribute("data-tab", x[0]);
+        b.appendChild(icon(x[1]));
+        b.appendChild(el("span", "tab-label", x[2]));
+        b.addEventListener("click", function () { if (bar.pick) bar.pick(x[0]); });
+        inner.appendChild(b);
+      });
+      bar.appendChild(inner);
+    }
+    bar.pick = onPick;
+    items.forEach(function (x) {
+      var b = inner.querySelector('.tab[data-tab="' + x[0] + '"]');
+      var on = x[0] === active;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-current", on ? "page" : "false");
+      var dot = b.querySelector(".tab-dot"), n = x[3] || 0;
+      if (n && !dot) { dot = el("span", "tab-dot"); b.appendChild(dot); }
+      if (dot) { if (n) dot.textContent = String(n); else dot.remove(); }
+    });
+    lens(bar);
+  }
+  function lens(bar) {
+    var ind = bar.querySelector(".tab-ind"), act = bar.querySelector(".tab.active");
+    if (!ind) return;
+    ind.style.opacity = act ? "" : "0";
+    if (act && act.offsetWidth) {
+      ind.style.width = act.offsetWidth + "px";
+      ind.style.transform = "translateX(" + act.offsetLeft + "px)";
+    }
+    if (bar.classList.contains("still")) {
+      requestAnimationFrame(function () { requestAnimationFrame(function () { bar.classList.remove("still"); }); });
+    }
+  }
+  window.addEventListener("resize", function () { var bar = document.getElementById("tabbar"); if (bar) lens(bar); });
+
+  // Большой заголовок уехал вверх — сверху проявляется компактная стеклянная шапка с тем же названием (как в iOS)
+  var compact = null, scrolledNow = false;
+  function onScroll() {
+    var on = (window.scrollY || 0) > 44;
+    if (on === scrolledNow) return;
+    scrolledNow = on;
+    document.body.classList.toggle("scrolled", on);
+    if (!on) return;
+    if (!compact) {
+      compact = el("div", "compact-bar");
+      compact.setAttribute("aria-hidden", "true");
+      document.body.appendChild(compact);
+    }
+    var h = document.querySelector("#app h1, main h1, #app .hero2 .title");
+    compact.textContent = h ? h.textContent : "";
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+
   var ui = {
+    tabs: tabs, lens: lens,
     icon: icon, logo: logo, splash: splash, transition: transition, bump: bump, tween: tween, radar: radar, sheet: sheet, ago: ago,
     addTexts: addTexts, ring: ring, sparkline: sparkline, countUp: countUp, confetti: confetti, mascot: mascot,
     plural: plural, reduced: reduced, svg: svg,

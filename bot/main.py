@@ -71,7 +71,7 @@ async def run(conf: cfg.Config) -> None:
     repo.set_setting(con, 0, "bot_username", me.username or "", quiet=True)
     if keepawake.prevent_sleep():
         log.info("Компьютер не уйдёт в сон, пока открыто окно бота")
-    await bot.set_my_commands([BotCommand(command="start", description="Начать / меню"),
+    await bot.set_my_commands([BotCommand(command="start", description="Зайти в мини-приложение"),
                                BotCommand(command="myid", description="Мой Telegram ID"),
                                BotCommand(command="cancel", description="Отменить ввод")])
     # /backup и /summary — команды владельца, в общий список не выносим
