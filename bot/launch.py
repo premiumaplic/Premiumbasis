@@ -168,7 +168,9 @@ async def run_api(bot, con, conf, notify_owner) -> None:
                     hint = ("Нет файла tools\\cloudflared.exe. Закройте окно бота и запустите update.bat ещё раз — "
                             "новая версия update.bat скачает cloudflared (программа Cloudflare, в Windows не устанавливается).")
                 else:
-                    hint = "Проверьте интернет. Бот пробует снова каждую минуту."
+                    why = getattr(tunnel, "why", "") if tunnel is not None else ""
+                    hint = ((f"Причина: {why}. " if why else "") + "Бот пробует снова каждую минуту; подробности — "
+                            "в файле data\\cloudflared.log в папке бота.")
                 await notify_owner("⚠️ Связь приложения с ботом (туннель Cloudflare) не запустилась. Пока работает "
                                    "запасной режим: нажмите /start — под строкой ввода будет кнопка «Зайти в "
                                    "мини-приложение»; приложение будет закрываться после сохранения. " + hint)

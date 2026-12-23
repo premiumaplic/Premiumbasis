@@ -178,3 +178,34 @@ def exams_soon(con, today: date, days: int = 21) -> list[tuple[date, object]]:
         if exam and (exam - today).days <= days:
             out.append((exam, g))
     return sorted(out, key=lambda x: x[0])
+
+
+def group_detail(con, g, today: date) -> dict:
+    """Экран группы у руководителя: учитель, расписание и каждый ученик — как у него дела.
+
+    st: [номер, полное имя, кабинет 0/1, согласие 0/1, отчёт этой недели 0/1,
+         уровень по 8 неделям (строка 0…9/«-», от старой к текущей), станция, подсказок]
+    """
+    week = reports.week_start(today)
+    students = repo.group_students(con, g["id"])
+    missing = {s["id"] for s in reports.students_without_report(con, g["id"], week)}
+    levels = hub.history(con, g["id"], students, today)
+    open_hints = hints.open_hints(con, g["id"])
+    per = {}
+    for h in open_hints:
+        per[h["student_id"]] = per.get(h["student_id"], 0) + 1
+    rows = []
+    for s in students:
+        cur = repo.current_stage(con, s["id"], g["subject"]) if g["has_map"] else None
+        rows.append([s["id"], s["full_name"], 1 if s["tg_id"] else 0, 1 if s["consent"] else 0,
+                     0 if s["id"] in missing else 1, levels[s["id"]], cur["name_ru"] if cur else "", per.get(s["id"], 0)])
+    timing = hub.timing(g, today)
+    return {
+        "id": g["id"], "name": g["name"], "sc": g["subject"], "sj": g["subject_ru"], "stage": g["stage_ru"] or "",
+        "tid": g["teacher_id"] or 0, "tn": g["teacher_name"] or "", "days": g["weekdays"] or "",
+        "time": g["lesson_time"] or "", "start": g["start_date"] or "",
+        "wkn": timing["wkn"], "wkt": timing["wkt"], "exd": timing["exd"],
+        "n": len(students), "done": len(students) - len(missing & {s["id"] for s in students}),
+        "lvl": _level(con, g["id"], week), "st": rows,
+        "hn": [[repo.short_name(h["full_name"]), hints.parts(con, h, "ru")[0]] for h in open_hints],
+    }

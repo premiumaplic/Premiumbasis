@@ -1,10 +1,15 @@
 """Карточка-отчёт для родителя: PNG 1080×1350, одна на ученика за неделю.
 
-Родитель должен понять главное за 10 секунд, не читая цифр. Сверху вниз:
-имя и группа (⭐ если «звезда недели») → карта пути: станции змейкой, где ученик сейчас,
-прогноз по месяцам, недели до экзамена → посещаемость (только если владелец её включил) →
-показатели недели в две колонки (полоски и стрелки) → одна фраза-вывод → похвала →
-комментарий учителя. На карточке только данные одного ученика.
+Родитель должен понять главное за 10 секунд. Сверху вниз:
+имя и группа (★ если «звезда недели») → путь по курсу: станции, где ученик сейчас, неделя до
+экзамена, прогноз финиша → посещаемость за месяц (только если владелец её включил) и уровень за
+6 недель → показатели недели: оценка учителя полосками, его ответ словами и стрелка «лучше / ниже,
+чем обычно» → итог недели одной-двумя фразами → похвала, цель на неделю, комментарий учителя.
+На карточке только данные одного ученика.
+
+Оформление (версия 3.3, по просьбе владельца): тёплый оранжевый фон и белые «стеклянные»
+панели в духе Apple, шрифт Inter (как системный шрифт iPhone, лицензия OFL). Рисуется в 2 раза
+крупнее и уменьшается — края кругов и линий гладкие.
 """
 
 import io
@@ -13,22 +18,29 @@ from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from bot import logo, progress, repo, reports, rules, schedule
 
 W, H = 1080, 1350
-M = 56  # поля
+M = 40  # поля
+S = 2   # рисуем в 2 раза крупнее и уменьшаем: гладкие края
 FONTS = Path(__file__).resolve().parents[1] / "assets" / "fonts"
 
-# Спокойная палитра с одним акцентным цветом (оранжевый). Красный — не главный цвет.
+# Оранжевый фон и белые стеклянные панели. Текст — почти чёрный и серый (как в iOS), оранжевый —
+# главный акцент. Зелёный — только «хорошо», красный — только «ниже обычного».
 C = {
-    "bg": "#fff7ee", "panel": "#ffffff", "line": "#f2dfcb", "line2": "#e6cbb0",
-    "text": "#3b2a1e", "muted": "#9a8572", "accent": "#ff9a3c", "accent_dark": "#e5761a",
-    "accent_soft": "#ffe7cf", "ok": "#4dba6a", "ok_soft": "#dcf4e2", "ok_dark": "#369552",
-    "warn": "#dd9d12", "warn_soft": "#fff1cc", "down": "#e0786b", "grey": "#efe3d6",
-    "star": "#f2b630", "star_soft": "#fff4d1", "blue": "#5ab4f0",
+    "text": "#1d1d1f", "muted": "#6e6a67", "faint": "#a39d98", "glass": (255, 255, 255, 214),
+    "glass_rim": (255, 255, 255, 250), "accent": "#f26b0f", "accent_dark": "#c4500a", "accent_soft": "#ffe4cc",
+    "track": "#f6e3d3", "ok": "#1f9d55", "ok_soft": "#dcf3e4", "ok_dark": "#167a41",
+    "warn": "#b86a00", "warn_soft": "#fff0d6", "down": "#d93f3f", "down_soft": "#fde3e1",
+    "grey": "#ece6e1", "star": "#f5a60a", "blue": "#3a86e8", "shadow": (140, 52, 0),
+    "white": "#ffffff",
 }
+BG_BLOBS = [   # (x, y, радиус) в долях карточки и цвет: мягкий тёплый фон, сверху насыщеннее
+    (0.05, 0.02, 0.70, "#f0600a"), (0.95, 0.05, 0.55, "#ff9a2e"), (0.30, 0.30, 0.45, "#ff8a24"),
+    (0.95, 0.55, 0.50, "#ffb35c"), (0.05, 0.75, 0.55, "#ff9b47"), (0.70, 1.00, 0.60, "#ffc78a"),
+]
 
 MONTHS = {
     "ru": ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь",
@@ -60,6 +72,11 @@ TX = {
         "even": "Ровные результаты по всем показателям.",
         "praise": "Молодец! Результаты растут {n} недели подряд.", "comment": "Комментарий учителя",
         "star": "⭐ Звезда недели", "goal": "Цель на следующую неделю", "trend": "динамика",
+        "path_title": "Путь по курсу", "week_title": "Как прошла неделя", "summary_title": "Итог недели",
+        "trend_title": "Уровень за 6 недель", "better": "лучше обычного", "worse": "ниже обычного",
+        "legend": "Полоски — оценка учителя от 0 до 3. «Обычно» — среднее за прошлый месяц.",
+        "no_trend": "мало отчётов, чтобы показать", "att_of": "из {n} уроков", "star_short": "Звезда недели",
+        "lessons_dots": "последние уроки", "subject": "Предмет", "footer": "Отчёт учителя за неделю {d}",
     },
     "uz": {
         "group": "Guruh", "week": "{d} haftasi", "path": "Yoʻl", "here": "hozir shu yerda",
@@ -78,6 +95,11 @@ TX = {
         "even": "Barcha koʻrsatkichlar bir xil.",
         "praise": "Barakalla! Natijalar {n} hafta ketma-ket oʻsmoqda.", "comment": "Oʻqituvchi izohi",
         "star": "⭐ Hafta yulduzi", "goal": "Keyingi hafta maqsadi", "trend": "oʻsish",
+        "path_title": "Kurs boʻyicha yoʻl", "week_title": "Hafta qanday oʻtdi", "summary_title": "Hafta xulosasi",
+        "trend_title": "6 haftalik daraja", "better": "odatdagidan yaxshi", "worse": "odatdagidan past",
+        "legend": "Chiziqlar — oʻqituvchi bahosi 0 dan 3 gacha. «Odatda» — oʻtgan oydagi oʻrtacha.",
+        "no_trend": "koʻrsatish uchun hisobotlar kam", "att_of": "{n} darsdan", "star_short": "Hafta yulduzi",
+        "lessons_dots": "oxirgi darslar", "subject": "Fan", "footer": "Oʻqituvchining {d} haftalik hisoboti",
     },
 }
 
@@ -257,17 +279,92 @@ def summary(data: CardData) -> str:
 
 # ================================================================ рисование
 
-@lru_cache(maxsize=48)
+FONT_FILES = {400: "Inter-Regular.ttf", 500: "Inter-Medium.ttf", 600: "Inter-SemiBold.ttf", 700: "Inter-Bold.ttf",
+              800: "InterDisplay-Bold.ttf"}
+
+
+@lru_cache(maxsize=64)
 def font(weight: int, size: int) -> ImageFont.FreeTypeFont:
-    name = {600: "Nunito_600SemiBold.ttf", 800: "Nunito_800ExtraBold.ttf", 900: "Nunito_900Black.ttf"}[weight]
-    return ImageFont.truetype(str(FONTS / name), size)
+    """Шрифт в масштабе рисования (размер задаётся в пикселях готовой карточки)."""
+    return ImageFont.truetype(str(FONTS / FONT_FILES[weight]), size * S)
 
 
-def _wrap(draw, text: str, fnt, width: int, max_lines: int = 3) -> list[str]:
+class Pen:
+    """ImageDraw, который принимает координаты готовой карточки и рисует в S раз крупнее.
+
+    Полупрозрачные цвета (r, g, b, a) смешиваются с тем, что уже нарисовано (через слой по размеру фигуры).
+    """
+
+    def __init__(self, img):
+        self.img = img
+        self.d = ImageDraw.Draw(img)
+
+    @staticmethod
+    def _p(xy):
+        return [v * S for v in xy] if isinstance(xy[0], (int, float)) else [(x * S, y * S) for x, y in xy]
+
+    @staticmethod
+    def _soft(*colors) -> bool:
+        return any(isinstance(c, tuple) and len(c) == 4 and c[3] < 255 for c in colors)
+
+    def _blend(self, pts, pad, draw_fn) -> None:
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        x0, y0 = int(min(xs) - pad), int(min(ys) - pad)
+        x1, y1 = int(max(xs) + pad + 1), int(max(ys) + pad + 1)
+        layer = Image.new("RGBA", (max(1, x1 - x0), max(1, y1 - y0)), (0, 0, 0, 0))
+        draw_fn(ImageDraw.Draw(layer), x0, y0)
+        _composite(self.img, layer, (x0, y0))
+
+    @staticmethod
+    def _pts(scaled):
+        if isinstance(scaled[0], (int, float)):
+            return [(scaled[i], scaled[i + 1]) for i in range(0, len(scaled), 2)]
+        return scaled
+
+    @staticmethod
+    def _shift(scaled, x0, y0):
+        if isinstance(scaled[0], (int, float)):
+            return [v - (x0 if i % 2 == 0 else y0) for i, v in enumerate(scaled)]
+        return [(x - x0, y - y0) for x, y in scaled]
+
+    def textlength(self, text, font):
+        return self.d.textlength(text, font=font) / S
+
+    def text(self, xy, text, font, fill, anchor=None):
+        self.d.text((xy[0] * S, xy[1] * S), text, font=font, fill=fill, anchor=anchor)
+
+    def rect(self, box, r, fill=None, outline=None, width=1):
+        sc = self._p(box)
+        if self._soft(fill, outline):
+            return self._blend(self._pts(sc), 2, lambda d, x0, y0: d.rounded_rectangle(
+                self._shift(sc, x0, y0), radius=r * S, fill=fill, outline=outline, width=int(width * S)))
+        self.d.rounded_rectangle(sc, radius=r * S, fill=fill, outline=outline, width=int(width * S))
+
+    def ellipse(self, box, fill=None, outline=None, width=1):
+        self.d.ellipse(self._p(box), fill=fill, outline=outline, width=int(width * S))
+
+    def line(self, xy, fill, width, joint=None):
+        sc = self._p(xy)
+        if self._soft(fill):
+            return self._blend(self._pts(sc), width * S, lambda d, x0, y0: d.line(
+                self._shift(sc, x0, y0), fill=fill, width=int(width * S), joint=joint))
+        self.d.line(sc, fill=fill, width=int(width * S), joint=joint)
+
+    def arc(self, box, start, end, fill, width):
+        self.d.arc(self._p(box), start=start, end=end, fill=fill, width=int(width * S))
+
+    def polygon(self, xy, fill):
+        sc = self._p(xy)
+        if self._soft(fill):
+            return self._blend(self._pts(sc), 1, lambda d, x0, y0: d.polygon(self._shift(sc, x0, y0), fill=fill))
+        self.d.polygon(sc, fill=fill)
+
+
+def _wrap(pen, text: str, fnt, width: int, max_lines: int = 3) -> list[str]:
     words, lines, line = text.split(), [], ""
     for w in words:
         test = f"{line} {w}".strip()
-        if draw.textlength(test, font=fnt) <= width:
+        if pen.textlength(test, fnt) <= width:
             line = test
         else:
             if line:
@@ -277,49 +374,111 @@ def _wrap(draw, text: str, fnt, width: int, max_lines: int = 3) -> list[str]:
         lines.append(line)
     if len(lines) > max_lines:
         lines = lines[:max_lines]
-        while lines[-1] and draw.textlength(lines[-1] + "…", font=fnt) > width:
+        while lines[-1] and pen.textlength(lines[-1] + "…", fnt) > width:
             lines[-1] = lines[-1][:-1]
-        lines[-1] += "…"
+        lines[-1] = lines[-1].rstrip(" ,.;—") + "…"
     return lines
 
 
-def _fit(draw, text: str, fnt, width: int) -> str:
+def _fit(pen, text: str, fnt, width: int) -> str:
     """Одна строка: если не помещается — обрезать с «…»."""
-    if draw.textlength(text, font=fnt) <= width:
+    if pen.textlength(text, fnt) <= width:
         return text
-    while text and draw.textlength(text + "…", font=fnt) > width:
+    while text and pen.textlength(text + "…", fnt) > width:
         text = text[:-1]
-    return text + "…"
+    return text.rstrip(" ,.;—") + "…"
 
 
-def _panel(draw, y: int, h: int, fill: str = C["panel"]) -> None:
-    draw.rounded_rectangle((M, y, W - M, y + h), radius=28, fill=C["line2"])          # «толщина»
-    draw.rounded_rectangle((M, y, W - M, y + h - 6), radius=28, fill=fill, outline=C["line"], width=3)
+@lru_cache(maxsize=1)
+def _background() -> Image.Image:
+    """Тёплый оранжевый фон: размытые пятна цвета (рисуются мелко и растягиваются — быстро)."""
+    w, h = 72, 90
+    small = Image.new("RGB", (w, h), "#ffa24a")
+    d = ImageDraw.Draw(small)
+    for fx, fy, fr, color in BG_BLOBS:
+        r = fr * w
+        d.ellipse((fx * w - r, fy * h - r, fx * w + r, fy * h + r), fill=color)
+    small = small.filter(ImageFilter.GaussianBlur(9))
+    return small.resize((W * S, H * S), Image.BICUBIC).convert("RGBA")
 
 
-def _check(draw, cx: int, cy: int, r: int, color: str = "#ffffff") -> None:
-    draw.line([(cx - r * 0.45, cy), (cx - r * 0.1, cy + r * 0.38), (cx + r * 0.5, cy - r * 0.35)],
-              fill=color, width=max(3, r // 5), joint="curve")
+def _glass(img, box, r: int = 34, fill=None) -> None:
+    """Стеклянная панель: мягкая тень, белая полупрозрачная заливка и светлая кромка."""
+    x0, y0, x1, y1 = box
+    w, h = int(x1 - x0), int(y1 - y0)
+    # тень: рисуем мелко, размываем, растягиваем — дёшево
+    k, pad = 4, 30
+    sw, shh = (w + 2 * pad) // k, (h + 2 * pad) // k
+    mask = Image.new("L", (sw, shh), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((pad // k, (pad + 12) // k, (pad + w) // k, (pad + h + 12) // k),
+                                           radius=r // k, fill=90)
+    mask = mask.filter(ImageFilter.GaussianBlur(5)).resize((sw * k * S, shh * k * S), Image.BICUBIC)
+    shadow = Image.new("RGBA", mask.size, C["shadow"] + (0,))
+    shadow.putalpha(mask)
+    _composite(img, shadow, (int((x0 - pad) * S), int((y0 - pad) * S)))
+    layer = Image.new("RGBA", (w * S, h * S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    d.rounded_rectangle((0, 0, w * S - 1, h * S - 1), radius=r * S, fill=fill or C["glass"])
+    # блик сверху: чуть светлее первые 40% высоты
+    hl = Image.new("RGBA", layer.size, (255, 255, 255, 0))
+    hd = ImageDraw.Draw(hl)
+    top = int(h * S * 0.4)
+    for i in range(0, top, 4):
+        a = int(36 * (1 - i / top))
+        hd.rectangle((0, i, w * S, i + 4), fill=(255, 255, 255, a))
+    m = Image.new("L", layer.size, 0)
+    ImageDraw.Draw(m).rounded_rectangle((0, 0, w * S - 1, h * S - 1), radius=r * S, fill=255)
+    layer = Image.alpha_composite(layer, Image.composite(hl, Image.new("RGBA", layer.size, (0, 0, 0, 0)), m))
+    d = ImageDraw.Draw(layer)
+    d.rounded_rectangle((0, 0, w * S - 1, h * S - 1), radius=r * S, outline=C["glass_rim"], width=2 * S)
+    _composite(img, layer, (int(x0 * S), int(y0 * S)))
 
 
-def _star(draw, cx: float, cy: float, r: float, fill: str) -> None:
+def _composite(img, layer, xy) -> None:
+    """alpha_composite, который не падает, если слой выходит за край картинки."""
+    x, y = xy
+    left, top = max(0, -x), max(0, -y)
+    right, bottom = min(layer.width, img.width - x), min(layer.height, img.height - y)
+    if right <= left or bottom <= top:
+        return
+    img.alpha_composite(layer.crop((left, top, right, bottom)), (x + left, y + top))
+
+
+def _chip(pen, x, y, text, fnt, fill, color, h=40, pad=16, icon=None) -> float:
+    """Капсула с текстом; возвращает ширину."""
+    tw = pen.textlength(text, fnt)
+    iw = 26 if icon else 0
+    w = tw + 2 * pad + iw
+    pen.rect((x, y, x + w, y + h), h / 2, fill=fill)
+    if icon == "star":
+        _star(pen, x + pad + 10, y + h / 2, 11, color)
+    pen.text((x + pad + iw, y + h / 2), text, fnt, color, anchor="lm")
+    return w
+
+
+def _check(pen, cx, cy, r, color="#ffffff") -> None:
+    pen.line([(cx - r * 0.42, cy + r * 0.02), (cx - r * 0.1, cy + r * 0.34), (cx + r * 0.46, cy - r * 0.32)],
+             fill=color, width=max(3, r / 5), joint="curve")
+
+
+def _star(pen, cx, cy, r, fill) -> None:
     import math
     pts = []
     for i in range(10):
-        rr = r if i % 2 == 0 else r * 0.45
+        rr = r if i % 2 == 0 else r * 0.46
         a = -math.pi / 2 + i * math.pi / 5
         pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
-    draw.polygon(pts, fill=fill)
+    pen.polygon(pts, fill)
 
 
-def _arrow(draw, x: int, y: int, up: bool) -> None:
-    color = C["ok"] if up else C["down"]
+def _arrow(pen, x, y, up: bool, color) -> None:
+    """Стрелка 16×18 в квадрате (x, y)."""
     if up:
-        draw.polygon([(x, y + 16), (x + 11, y), (x + 22, y + 16)], fill=color)
-        draw.rectangle((x + 7, y + 14, x + 15, y + 25), fill=color)
+        pen.polygon([(x, y + 9), (x + 8, y), (x + 16, y + 9)], color)
+        pen.rect((x + 5.5, y + 8, x + 10.5, y + 18), 1.5, fill=color)
     else:
-        draw.polygon([(x, y + 9), (x + 11, y + 25), (x + 22, y + 9)], fill=color)
-        draw.rectangle((x + 7, y, x + 15, y + 11), fill=color)
+        pen.polygon([(x, y + 9), (x + 8, y + 18), (x + 16, y + 9)], color)
+        pen.rect((x + 5.5, y, x + 10.5, y + 10), 1.5, fill=color)
 
 
 def _short(name: str) -> str:
@@ -361,85 +520,75 @@ def _route_items(data: CardData) -> list[dict]:
     return items
 
 
-def _snake(draw, data: CardData, top: int) -> int:
-    """Рисует станции змейкой (до 2 рядов по 5). Возвращает высоту нарисованного."""
+def _route(pen, data: CardData, top: float, left: float, right: float) -> float:
+    """Станции линией (до 2 рядов по 5, второй ряд — справа налево). Возвращает высоту."""
     items = _route_items(data)
     rows = 1 if len(items) <= PER_ROW else 2
-    left, right = M + 100, W - M - 100
+    left, right = left + 54, right - 54
     n_cols = min(PER_ROW, len(items)) if rows == 1 else PER_ROW
     step = (right - left) / max(1, n_cols - 1) if n_cols > 1 else 0
+    gap_y = 136
     pos = []
     for i in range(len(items)):
         row, col = divmod(i, PER_ROW)
         x = left + col * step if row == 0 else right - col * step
         if n_cols == 1:
             x = (left + right) / 2
-        pos.append((int(x), top + row * ROW_GAP))
+        pos.append((x, top + 32 + row * gap_y))
 
-    def travelled(i: int) -> bool:   # отрезок к станции i уже пройден
-        return items[i]["state"] in ("done", "current")
-
-    # дорога
-    for i in range(len(items) - 1):
+    for i in range(len(items) - 1):                       # дорога
         (x1, y1), (x2, y2) = pos[i], pos[i + 1]
-        color = C["accent"] if travelled(i + 1) else C["line2"]
+        done = items[i + 1]["state"] in ("done", "current")
+        color = C["accent"] if done else C["track"]
         if y1 == y2:
             if items[i + 1]["gap"]:
-                for xx in range(min(x1, x2) + 10, max(x1, x2) - 10, 28):
-                    draw.line((xx, y1, xx + 14, y1), fill=C["line2"], width=10)
+                xa, xb = sorted((x1, x2))
+                xx = xa + 14
+                while xx < xb - 14:
+                    pen.line([(xx, y1), (min(xx + 12, xb - 14), y1)], fill=C["track"], width=8)
+                    xx += 24
             else:
-                draw.line((x1, y1, x2, y2), fill=color, width=12)
-        else:  # разворот справа
-            r = (y2 - y1) // 2
-            draw.arc((x1 - r, y1, x1 + r, y2), start=-90, end=90, fill=color, width=12)
+                pen.line([(x1, y1), (x2, y2)], fill=color, width=8)
+        else:
+            r = (y2 - y1) / 2
+            pen.arc((x1 - r, y1, x1 + r, y2), -90, 90, fill=color, width=8)
 
-    # станции
+    tx = TX[data.lang]
     for (x, y), it in zip(pos, items):
         state = it["state"]
         if state == "done":
-            r = 28
-            draw.ellipse((x - r, y - r + 5, x + r, y + r + 5), fill=C["accent_dark"])
-            draw.ellipse((x - r, y - r, x + r, y + r), fill=C["accent"])
-            _check(draw, x, y, r)
+            r = 19
+            pen.ellipse((x - r, y - r, x + r, y + r), fill=C["accent"])
+            _check(pen, x, y, r)
         elif state == "current":
-            r = 38
-            frac = 0.0
-            if data.view.weeks_total:
-                frac = min(1.0, data.view.week / data.view.weeks_total)
-            draw.ellipse((x - r - 16, y - r - 16, x + r + 16, y + r + 16), fill=C["accent_soft"])
+            r = 27
+            frac = min(1.0, data.view.week / data.view.weeks_total) if data.view.weeks_total else 0.0
+            pen.ellipse((x - r - 11, y - r - 11, x + r + 11, y + r + 11), fill=C["accent_soft"])
             if frac:
-                draw.arc((x - r - 12, y - r - 12, x + r + 12, y + r + 12), start=-90, end=-90 + 360 * frac,
-                         fill=C["accent_dark"], width=8)
-            draw.ellipse((x - r, y - r + 6, x + r, y + r + 6), fill=C["accent_dark"])
-            draw.ellipse((x - r, y - r, x + r, y + r), fill=C["accent"])
-            _star(draw, x, y, 20, "#ffffff")
-            label = TX[data.lang]["here"]
-            lw = draw.textlength(label, font=font(900, 21)) + 24
-            draw.rounded_rectangle((x - lw / 2, y - r - 52, x + lw / 2, y - r - 20), radius=16, fill=C["text"])
-            draw.polygon([(x - 8, y - r - 22), (x + 8, y - r - 22), (x, y - r - 13)], fill=C["text"])
-            draw.text((x, y - r - 36), label, font=font(900, 21), fill="#ffffff", anchor="mm")
+                pen.arc((x - r - 8, y - r - 8, x + r + 8, y + r + 8), -90, -90 + 360 * frac, fill=C["accent"], width=6)
+            pen.ellipse((x - r, y - r, x + r, y + r), fill=C["accent"])
+            _star(pen, x, y, 14, C["white"])
         elif state == "grey":
-            r = 26
-            draw.ellipse((x - r, y - r, x + r, y + r), fill=C["grey"], outline=C["line2"], width=4)
-            draw.text((x, y), "?", font=font(900, 26), fill=C["muted"], anchor="mm")
+            r = 16
+            pen.ellipse((x - r, y - r, x + r, y + r), fill=C["grey"])
+            pen.text((x, y), "?", font(700, 18), C["muted"], anchor="mm")
         else:
-            r = 26
-            draw.ellipse((x - r, y - r + 5, x + r, y + r + 5), fill=C["line2"])
-            draw.ellipse((x - r, y - r, x + r, y + r), fill=C["panel"], outline=C["line2"], width=5)
+            r = 15
+            pen.ellipse((x - r, y - r, x + r, y + r), fill=C["white"], outline=C["track"], width=5)
         big = state == "current"
-        name_font = font(900, 26 if big else 22)
-        label = _fit(draw, it["label"], name_font, int(step or 200) - 12)
-        ly = y + (54 if big else 40)
-        draw.text((x, ly), label, font=name_font, fill=C["text"] if state in ("done", "current") else C["muted"],
-                  anchor="mt")
-        if it["sub"]:
-            draw.text((x, ly + (31 if big else 27)), it["sub"], font=font(800 if big else 600, 19),
-                      fill=C["accent_dark"] if big else C["muted"], anchor="mt")
-    return (rows - 1) * ROW_GAP + 110
+        name_font = font(700 if big else 600, 22 if big else 19)
+        label = _fit(pen, it["label"], name_font, int(step or 200) - 10)
+        ly = y + (44 if big else 30)
+        pen.text((x, ly), label, name_font, C["text"] if state in ("done", "current") else C["muted"], anchor="mt")
+        sub = tx["here"] if big else it["sub"]
+        if sub:
+            pen.text((x, ly + (28 if big else 25)), sub, font(600 if big else 500, 16),
+                     C["accent_dark"] if big else C["faint"], anchor="mt")
+    return 32 + (rows - 1) * gap_y + 100
 
 
-def _week_track(draw, data: CardData, y: int, inner_left: int, inner_right: int) -> int:
-    """Недели внутри станции до экзамена: 8 полосок и флажок с датой. Возвращает высоту."""
+def _week_track(pen, data: CardData, y: float, left: float, right: float) -> float:
+    """Недели внутри станции до экзамена: полоски и флажок. Возвращает высоту."""
     view = data.view
     if not view or not view.weeks_total:
         return 0
@@ -449,22 +598,20 @@ def _week_track(draw, data: CardData, y: int, inner_left: int, inner_right: int)
             tx["exam_in"].format(d=schedule.human_date(view.next_exam, data.lang), n=data.exam_days)
     else:
         right_text = ""
-    draw.text((inner_left, y), tx["week_of"].format(n=view.week, total=view.weeks_total).capitalize(),
-              font=font(900, 23), fill=C["text"])
+    pen.text((left, y), tx["week_of"].format(n=view.week, total=view.weeks_total).capitalize(), font(600, 20), C["text"])
     if right_text:
-        draw.text((inner_right - 44, y + 2), right_text, font=font(800, 21), fill=C["accent_dark"], anchor="ra")
-    by = y + 36
-    n = view.weeks_total
-    gap = 8
-    seg = (inner_right - inner_left - 44 - gap * (n - 1)) / n
+        pen.text((right, y + 1), right_text, font(500, 18), C["accent_dark"], anchor="ra")
+    by = y + 34
+    n, gap = view.weeks_total, 6
+    seg = (right - left - 34 - gap * (n - 1)) / n
     for i in range(n):
-        x0 = inner_left + i * (seg + gap)
-        fill = C["accent"] if i + 1 < view.week else C["accent_dark"] if i + 1 == view.week else C["grey"]
-        draw.rounded_rectangle((x0, by, x0 + seg, by + 16), radius=8, fill=fill)
-    fx = inner_right - 30
-    draw.line((fx, by - 10, fx, by + 22), fill=C["text"], width=4)               # флажок экзамена
-    draw.polygon([(fx + 2, by - 10), (fx + 26, by - 3), (fx + 2, by + 5)], fill=C["accent_dark"])
-    return 64
+        x0 = left + i * (seg + gap)
+        fill = C["accent"] if i + 1 <= view.week else C["track"]
+        pen.rect((x0, by, x0 + seg, by + 10), 5, fill=fill)
+    fx = right - 22
+    pen.line([(fx, by - 8), (fx, by + 18)], fill=C["text"], width=3)               # флажок экзамена
+    pen.polygon([(fx + 1.5, by - 8), (fx + 20, by - 2), (fx + 1.5, by + 4)], C["accent"])
+    return 58
 
 
 def _sentences(text: str) -> list[str]:
@@ -477,25 +624,29 @@ def _sentences(text: str) -> list[str]:
     return out + ([cur] if cur else [])
 
 
-def _trend(draw, data: CardData, right: int, top: int) -> None:
-    """Мини-график уровня за последние недели в правом углу панели показателей."""
+def _trend_chart(pen, data: CardData, box) -> bool:
+    """Уровень по неделям: линия с заливкой. False — данных мало."""
     pts = [(i, v) for i, v in enumerate(data.trend) if v is not None]
     if len(pts) < 2:
-        return
-    w, h = 190, 30
-    left = right - w
+        return False
+    x0, y0, x1, y1 = box
     n = max(1, len(data.trend) - 1)
-    xy = [(left + i * w / n, top + h - v / 100 * h) for i, v in pts]
-    label = TX[data.lang]["trend"]
-    draw.text((left - 12, top + h / 2), label, font=font(800, 18), fill=C["muted"], anchor="rm")
-    draw.line(xy, fill=C["accent"], width=5, joint="curve")
+    xy = [(x0 + i * (x1 - x0) / n, y1 - v / 100 * (y1 - y0)) for i, v in pts]
+    for k in range(4):                                       # сетка 0, 1, 2, 3
+        yy = y1 - k * (y1 - y0) / 3
+        pen.line([(x0, yy), (x1, yy)], fill=(0, 0, 0, 18), width=1)
+    pen.polygon(xy + [(xy[-1][0], y1), (xy[0][0], y1)], (242, 107, 15, 46))
+    pen.line(xy, fill=C["accent"], width=4, joint="curve")
     for k, (x, yy) in enumerate(xy):
-        r = 6 if k == len(xy) - 1 else 4
-        draw.ellipse((x - r, yy - r, x + r, yy + r), fill=C["accent_dark"] if k == len(xy) - 1 else C["accent"])
+        last = k == len(xy) - 1
+        r = 6 if last else 3.5
+        pen.ellipse((x - r, yy - r, x + r, yy + r), fill=C["white"] if last else C["accent"],
+                    outline=C["accent"] if last else None, width=3)
+    return True
 
 
 def render(data: CardData) -> bytes:
-    """Рисует карточку. Если не помещается (длинное имя, много показателей) — компактный вариант."""
+    """Рисует карточку. Если не помещается (длинное имя, много показателей) — компактнее."""
     for level in range(3):           # 0 — обычный, 1 — компактный, 2 — плотный
         png, height = _render(data, level)
         if height <= H - 16:
@@ -506,192 +657,212 @@ def render(data: CardData) -> bytes:
 
 def _render(data: CardData, level: int) -> tuple[bytes, int]:
     compact, tight = level >= 1, level >= 2
-    img = Image.new("RGB", (W, H), C["bg"])
-    draw = ImageDraw.Draw(img)
+    img = _background().copy()
+    pen = Pen(img)
     tx = TX[data.lang]
     inner = W - 2 * M
-    gap = 7 if tight else 10 if compact else 16
+    gap = 10 if tight else 12 if compact else 14
+    P = 28                                                    # отступ внутри панели
+    L, R = M + P, W - M - P
 
-    # ---- 1. шапка: имя крупно (защита от ошибки пересылки)
-    y = 36
-    logo.draw(img, M - 6, y - 11, 54, "light")         # знак центра
-    draw.text((M + 56, y), _fit(draw, data.center or "", font(800, 27), inner // 2 - 56), font=font(800, 27),
-              fill=C["accent_dark"])
-    draw.text((W - M, y), tx["week"].format(d=data.week_text), font=font(800, 27), fill=C["muted"], anchor="ra")
-    y += 42
-    size = 58 if tight else 66
-    while size > 48 and draw.textlength(data.name, font=font(900, size)) > inner:
+    # ---- 1. шапка на оранжевом: знак центра, неделя, имя крупно, группа
+    y = 30
+    _glass(img, (M, y, M + 46, y + 46), r=13, fill=(255, 255, 255, 235))
+    logo.draw(img, (M + 4) * S, (y + 4) * S, 38 * S, "light")
+    pen.text((M + 60, y + 23), _fit(pen, data.center or "", font(600, 23), inner // 2 - 70), font(600, 23), C["white"],
+             anchor="lm")
+    pen.text((W - M, y + 23), tx["week"].format(d=data.week_text), font(500, 21), C["white"], anchor="rm")
+    y += 60
+    size = 54 if compact else 58
+    while size > 42 and pen.textlength(data.name, font(800, size)) > inner:
         size -= 2
-    for line in _wrap(draw, data.name, font(900, size), inner, 2):
-        draw.text((M, y), line, font=font(900, size), fill=C["text"])
-        y += int(size * 1.08)
-    chip = f"{tx['group']} {data.group}  ·  {data.stage_name or data.subject}"
-    cw = int(draw.textlength(chip, font=font(800, 26))) + 40
-    draw.rounded_rectangle((M, y + 4, M + cw, y + 50), radius=23, fill=C["accent_soft"])
-    draw.text((M + 20, y + 27), chip, font=font(800, 26), fill=C["accent_dark"], anchor="lm")
+    for line in _wrap(pen, data.name, font(800, size), inner, 2):
+        pen.text((M, y), line, font(800, size), C["white"])
+        y += int(size * 1.12)
+    y += 6
+    cx = M
+    cx += _chip(pen, cx, y, f"{tx['group']} {data.group}", font(600, 20), (255, 255, 255, 235), C["accent_dark"]) + 8
+    cx += _chip(pen, cx, y, data.subject + (f" · {data.stage_name}" if data.stage_name else ""), font(600, 20),
+                (255, 255, 255, 235), C["text"]) + 8
     if data.star:
-        label = tx["star"].replace("⭐ ", "")
-        sw = int(draw.textlength(label, font=font(900, 26))) + 76
-        sx = M + cw + 12
-        draw.rounded_rectangle((sx, y + 4, sx + sw, y + 50), radius=23, fill=C["star_soft"], outline=C["star"], width=3)
-        _star(draw, sx + 28, y + 27, 15, C["star"])
-        draw.text((sx + 52, y + 27), label, font=font(900, 26), fill="#a77300", anchor="lm")
-    y += 50 + gap + 2
+        _chip(pen, cx, y, tx["star_short"], font(700, 20), C["text"], C["white"], icon="star")
+    y += 40 + gap + 4
 
-    # ---- 2. карта пути (или курс и тема)
-    body, lh = font(600, 25), 34
-    inner_left, inner_right = M + 30, W - M - 30
+    # ---- 2. путь по курсу
+    body = font(500, 20)
     if data.view and data.view.current:
         lines = []
         now = tx["now"].format(stage=data.stage_name) + (f" — {data.about}" if data.about else "")
         lines.append(now)
-        if data.topic and not tight:
+        if data.topic and not compact:
             lines.append(tx["topic"].format(t=data.topic))
         if data.finish_line and not (tight and data.view.weeks_total):
             lines.append(data.finish_line)
         if not data.view.weeks_total and data.next_exam_line:
             lines.append(data.next_exam_line)
-        wrapped = [w for line in lines for w in _wrap(draw, line, body, inner - 60, 1 if compact else 2)]
+        wrapped = [w for line in lines for w in _wrap(pen, line, body, inner - 2 * P, 1 if compact else 2)]
         items = _route_items(data)
-        snake_h = (ROW_GAP if len(items) > PER_ROW else 0) + 100
-        track_h = 64 if data.view.weeks_total else 0
-        head_h = 150
-        h = head_h + snake_h + 18 + track_h + lh * len(wrapped) + 20
-        _panel(draw, y, h)
-        draw.text((M + 30, y + 22), tx["path"], font=font(900, 30), fill=C["text"])
+        route_h = 32 + (136 if len(items) > PER_ROW else 0) + 100
+        track_h = 58 if data.view.weeks_total else 0
+        h = 20 + 34 + 10 + route_h + 4 + track_h + 30 * len(wrapped) + 14
+        _glass(img, (M, y, W - M, y + h))
+        pen.text((L, y + 20), tx["path_title"], font(700, 26), C["text"])
         if data.status:
             label = tx[data.status]
             fill, color = (C["ok_soft"], C["ok_dark"]) if data.status == "on_plan" else (C["warn_soft"], C["warn"])
-            pw = int(draw.textlength(label, font=font(900, 23))) + 36
-            draw.rounded_rectangle((W - M - 28 - pw, y + 18, W - M - 28, y + 60), radius=21, fill=fill)
-            draw.text((W - M - 28 - pw / 2, y + 39), label, font=font(900, 23), fill=color, anchor="mm")
-        _snake(draw, data, y + head_h)
-        ty = y + head_h + snake_h + 18
-        ty += _week_track(draw, data, ty, inner_left, inner_right)
+            w = pen.textlength(label, font(600, 18)) + 28
+            pen.rect((R - w, y + 18, R, y + 52), 17, fill=fill)
+            pen.text((R - w / 2, y + 35), label, font(600, 18), color, anchor="mm")
+        ty = y + 20 + 34 + 10
+        ty += _route(pen, data, ty, L, R) + 4
+        ty += _week_track(pen, data, ty, L, R)
         for line in wrapped:
-            draw.text((inner_left, ty), line, font=body, fill=C["text"])
-            ty += lh
+            pen.text((L, ty), line, body, C["text"])
+            ty += 30
         y += h + gap
     else:
         lines = [f"{tx['course']}: {data.subject} · {data.week_line}"]
         if data.topic:
             lines.append(tx["topic"].format(t=data.topic))
-        wrapped = [w for line in lines for w in _wrap(draw, line, body, inner - 60, 2)]
-        h = 24 + lh * len(wrapped) + 20
-        _panel(draw, y, h)
+        wrapped = [w for line in lines for w in _wrap(pen, line, body, inner - 2 * P, 2)]
+        h = 22 + 32 * len(wrapped) + 16
+        _glass(img, (M, y, W - M, y + h))
         ty = y + 22
         for line in wrapped:
-            draw.text((inner_left, ty), line, font=body, fill=C["text"])
-            ty += lh
+            pen.text((L, ty), line, body, C["text"])
+            ty += 32
         y += h + gap
 
-    # ---- 3. посещаемость за месяц (если владелец её включил)
-    if data.show_attendance:
-        h = 88 if tight else 100
-        _panel(draw, y, h)
-        draw.text((M + 30, y + 16), tx["attendance"], font=font(800, 23), fill=C["muted"])
-        if data.att_total:
-            big = tx["att_line"].format(a=data.att_attended, n=data.att_total)
-            draw.text((M + 30, y + 44), big, font=font(900, 36), fill=C["text"])
-            extra = []
-            if data.att_late:
-                extra.append(tx["late"].format(k=data.att_late))
-            if data.att_excused:
-                extra.append(tx["excused"].format(k=data.att_excused))
-            if extra:
-                bx = M + 30 + draw.textlength(big, font=font(900, 36)) + 20
-                draw.text((bx, y + 56), ", ".join(extra), font=font(600, 24), fill=C["muted"])
-            dot_colors = {"present": C["ok"], "late": C["warn"], "absent": C["down"], "excused": C["blue"]}
-            marks = data.att_marks[-14:]
-            dx = W - M - 30 - len(marks) * 26
-            for i, m in enumerate(marks):
-                draw.ellipse((dx + i * 26, y + 22, dx + i * 26 + 18, y + 40), fill=dot_colors[m])
-        else:
-            draw.text((M + 30, y + 50), tx["no_lessons"], font=font(800, 28), fill=C["muted"])
+    # ---- 3. посещаемость за месяц и уровень за 6 недель (две стеклянные плитки)
+    has_trend = sum(1 for v in data.trend if v is not None) >= 2
+    if data.show_attendance or (has_trend and not tight):
+        h = 118 if compact else 126
+        both = data.show_attendance and has_trend and not tight
+        mid = M + inner / 2
+        if data.show_attendance:
+            right_edge = mid - 7 if both else W - M
+            _glass(img, (M, y, right_edge, y + h))
+            pen.text((L, y + 18), tx["attendance"], font(600, 18), C["muted"])
+            if data.att_total:
+                big = str(data.att_attended)
+                pen.text((L, y + 40), big, font(800, 40), C["text"])
+                bw = pen.textlength(big, font(800, 40))
+                pen.text((L + bw + 10, y + 62), tx["att_of"].format(n=data.att_total), font(500, 20), C["muted"], anchor="lm")
+                extra = []
+                if data.att_late:
+                    extra.append(tx["late"].format(k=data.att_late))
+                if data.att_excused:
+                    extra.append(tx["excused"].format(k=data.att_excused))
+                dot_colors = {"present": C["ok"], "late": C["star"], "absent": C["down"], "excused": C["blue"]}
+                marks = data.att_marks[-14:]
+                dy = y + h - 28
+                for i, m_ in enumerate(marks):
+                    dx = L + i * 22
+                    pen.ellipse((dx, dy, dx + 14, dy + 14), fill=dot_colors[m_])
+                if extra:
+                    pen.text((right_edge - P, y + 18), ", ".join(extra), font(500, 17), C["muted"], anchor="ra")
+            else:
+                pen.text((L, y + 60), tx["no_lessons"], font(600, 22), C["muted"])
+        if has_trend and not tight:
+            left_edge = mid + 7 if both else M
+            _glass(img, (left_edge, y, W - M, y + h))
+            pen.text((left_edge + P, y + 18), tx["trend_title"], font(600, 18), C["muted"])
+            _trend_chart(pen, data, (left_edge + P + 4, y + 50, W - M - P - 8, y + h - 20))
         y += h + gap
 
-    # ---- 4. показатели недели: две колонки, полоски 0–3 и стрелки относительно 4 недель
+    # ---- 4. показатели недели: полоски 0–3, ответ учителя словами, стрелка «лучше / ниже обычного»
     two = len(data.metrics) > 4
     cols = 2 if two else 1
     rows = -(-len(data.metrics) // cols) if data.metrics else 0
-    cell_h = (52 if tight else 62 if compact else 74) if two else (48 if compact else 62)
-    h = 52 + rows * cell_h + 6
-    _panel(draw, y, h)
-    draw.text((M + 30, y + 14), tx["metrics"], font=font(800, 23), fill=C["muted"])
-    _trend(draw, data, W - M - 30, y + 12)
-    col_w = (inner - 60 - (30 if two else 0)) / cols
+    show_answer = not tight
+    cell_h = (56 if not show_answer else 68 if compact else 72) if two else (50 if not show_answer else 64)
+    legend = not compact
+    summary_lines = _wrap(pen, data.summary, font(600, 21), inner - 2 * P, 1 if tight else 2) if data.summary else []
+    praise = data.praise and not tight
+    h = 20 + 32 + 10 + rows * cell_h + (26 if legend else 0) + (16 + 30 * len(summary_lines) if summary_lines else 0) \
+        + (32 if praise else 0) + 14
+    _glass(img, (M, y, W - M, y + h))
+    pen.text((L, y + 20), tx["week_title"], font(700, 26), C["text"])
+    col_gap = 36
+    col_w = (inner - 2 * P - (col_gap if two else 0)) / cols
+    top = y + 20 + 32 + 10
     for i, m in enumerate(data.metrics):
         col, row = (i // rows, i % rows) if two else (0, i)
-        x0 = M + 30 + col * (col_w + 30)
-        y0 = y + 50 + row * cell_h
-        if two:
-            label_w = col_w - 40
-            draw.text((x0, y0), _fit(draw, m.label, font(900, 23), int(label_w)), font=font(900, 23), fill=C["text"])
-            bar_y = y0 + 32
-            seg_w = (col_w - 40 - 2 * 6) / 3
-            for k in range(3):
-                bx = x0 + k * (seg_w + 6)
-                draw.rounded_rectangle((bx, bar_y, bx + seg_w, bar_y + 14), radius=7,
-                                       fill=C["accent"] if k < m.value else C["grey"])
-            if m.arrow in (1, -1):
-                _arrow(draw, int(x0 + col_w - 24), y0 + 2, m.arrow == 1)
-            if not compact:
-                draw.text((x0, bar_y + 17), _fit(draw, m.answer, font(600, 17), int(col_w)), font=font(600, 17),
-                          fill=C["muted"])
-        else:
-            bar_x, bar_w = M + 400, inner - 400 - 84
-            draw.text((x0, y0), m.label, font=font(800, 25), fill=C["text"])
-            if not compact:
-                draw.text((x0, y0 + 29), m.answer, font=font(600, 19), fill=C["muted"])
-            seg_w = (bar_w - 2 * 8) / 3
-            for k in range(3):
-                bx = bar_x + k * (seg_w + 8)
-                draw.rounded_rectangle((bx, y0 + 6, bx + seg_w, y0 + 30), radius=12,
-                                       fill=C["accent"] if k < m.value else C["grey"])
-            if m.arrow in (1, -1):
-                _arrow(draw, W - M - 28 - 24, y0 + 4, m.arrow == 1)
-    y += h + gap + 2
+        x0 = L + col * (col_w + col_gap)
+        y0 = top + row * cell_h
+        arrow_w = 0
+        if m.arrow in (1, -1):
+            word = tx["better"] if m.arrow == 1 else tx["worse"]
+            color = C["ok_dark"] if m.arrow == 1 else C["down"]
+            af = font(600, 15)
+            arrow_w = pen.textlength(word, af) + 26
+            ax = x0 + col_w - arrow_w
+            _arrow(pen, ax, y0 + 2, m.arrow == 1, color)
+            pen.text((ax + 22, y0 + 11), word, af, color, anchor="lm")
+        pen.text((x0, y0), _fit(pen, m.label, font(600, 20), int(col_w - arrow_w - 8)), font(600, 20), C["text"])
+        bar_y = y0 + 30
+        seg_gap = 5
+        seg_w = (col_w - 2 * seg_gap) / 3
+        for k in range(3):
+            bx = x0 + k * (seg_w + seg_gap)
+            pen.rect((bx, bar_y, bx + seg_w, bar_y + 9), 4.5, fill=C["accent"] if k < m.value else C["track"])
+        if show_answer and m.answer:
+            pen.text((x0, bar_y + 15), _fit(pen, m.answer, font(400, 16), int(col_w)), font(400, 16), C["muted"])
+    ty = top + rows * cell_h
+    if legend:
+        pen.text((L, ty), _fit(pen, tx["legend"], font(400, 15), inner - 2 * P), font(400, 15), C["faint"])
+        ty += 26
+    if summary_lines:
+        ty += 8
+        pen.line([(L, ty - 4), (R, ty - 4)], fill=(0, 0, 0, 22), width=1)
+        ty += 8
+        for line in summary_lines:
+            pen.text((L, ty), line, font(600, 21), C["text"])
+            ty += 30
+    if praise:
+        pen.ellipse((L, ty + 4, L + 20, ty + 24), fill=C["ok"])
+        _check(pen, L + 10, ty + 14, 10)
+        pen.text((L + 30, ty + 14), _fit(pen, data.praise, font(600, 19), inner - 2 * P - 30), font(600, 19),
+                 C["ok_dark"], anchor="lm")
+    y += h + gap
 
-    # ---- 5–7. вывод, похвала, комментарий учителя
-    if tight:
-        # плотный вариант: одна строка из целых предложений (без посещаемости — она есть выше)
-        parts = [p for p in _sentences(data.summary) if not p.startswith(("Посещаемость", "Davomat"))]
-        line = ""
-        for p in parts:
-            if draw.textlength((line + " " + p).strip(), font=font(800, 27)) <= inner:
-                line = (line + " " + p).strip()
-        lines = [line] if line else []
-    else:
-        lines = _wrap(draw, data.summary, font(800, 27), inner, 2)
-    for line in lines:
-        draw.text((M + 4, y), line, font=font(800, 27), fill=C["text"])
-        y += 36
-    if data.praise:
-        y += 6
-        pw = min(inner, int(draw.textlength(data.praise, font=font(900, 25))) + 40)
-        draw.rounded_rectangle((M, y, M + pw, y + 46), radius=23, fill=C["ok_soft"])
-        draw.text((M + 20, y + 23), data.praise, font=font(900, 25), fill=C["ok_dark"], anchor="lm")
-        y += 54
-    if data.goal:
-        y += 8
-        gh = 76
-        draw.rounded_rectangle((M, y, W - M, y + gh), radius=22, fill="#e6f0fa")
-        cx, cy = M + 44, y + gh // 2
-        for r, col in ((24, "#3d8fd6"), (16, "#e6f0fa"), (9, "#3d8fd6"), (3, "#e6f0fa")):
-            draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=col)
-        draw.text((M + 84, y + 12), tx["goal"], font=font(800, 20), fill="#2a6fae")
-        draw.text((M + 84, y + 36), _fit(draw, data.goal, font(900, 27), inner - 110), font=font(900, 27), fill=C["text"])
-        y += gh + 4
-    if data.comment:
-        y += 6
-        draw.text((M + 4, y), tx["comment"], font=font(800, 21), fill=C["muted"])
-        y += 29
-        for line in _wrap(draw, f"«{data.comment}»", font(600, 27), inner, 1 if tight else 2):
-            draw.text((M + 4, y), line, font=font(600, 27), fill=C["text"])
-            y += 35
+    # ---- 5. похвала, цель, комментарий учителя
+    if data.goal or data.comment or (data.praise and tight):
+        comment_lines = _wrap(pen, f"«{data.comment}»", font(400, 21), inner - 2 * P, 1 if tight else 2) \
+            if data.comment else []
+        h = 18
+        if data.praise and tight:
+            h += 40 + 12
+        if data.goal:
+            h += 56 + 10
+        if comment_lines:
+            h += 24 + 30 * len(comment_lines)
+        h += 12
+        _glass(img, (M, y, W - M, y + h))
+        ty = y + 18
+        if data.praise and tight:
+            _chip(pen, L, ty, data.praise, font(600, 18), C["ok_soft"], C["ok_dark"], h=40, icon=None)
+            ty += 40 + 12
+        if data.goal:
+            cxx, cyy = L + 22, ty + 28                     # мишень
+            for r_, col in ((22, C["accent"]), (15, C["white"]), (9, C["accent"]), (3, C["white"])):
+                pen.ellipse((cxx - r_, cyy - r_, cxx + r_, cyy + r_), fill=col)
+            pen.text((L + 58, ty + 4), tx["goal"], font(500, 16), C["muted"])
+            pen.text((L + 58, ty + 26), _fit(pen, data.goal, font(700, 22), inner - 2 * P - 60), font(700, 22), C["text"])
+            ty += 56 + 10
+        if comment_lines:
+            pen.text((L, ty), tx["comment"], font(500, 16), C["muted"])
+            ty += 24
+            for line in comment_lines:
+                pen.text((L, ty), line, font(400, 21), C["text"])
+                ty += 30
+        y += h
 
+    if y < H - 70:                                          # подпись внизу, если осталось место
+        pen.text((W / 2, H - 34), tx["footer"].format(d=data.week_text), font(500, 18), (255, 255, 255, 255), anchor="mm")
+    out = img.resize((W, H), Image.LANCZOS).convert("RGB")
     buf = io.BytesIO()
-    img.save(buf, format="PNG")
+    out.save(buf, format="PNG", optimize=False, compress_level=6)
     return buf.getvalue(), y
 
 

@@ -11,7 +11,7 @@ from datetime import date
 
 from bot import forms, repo, reports, schedule
 
-OPS = {"teacher_add", "teacher_edit", "group_add", "group_edit", "group_archive", "setting", "scores",
+OPS = {"teacher_add", "teacher_edit", "group_add", "group_edit", "group_archive", "group_restore", "setting", "scores",
        "question", "phrase_add", "phrase_edit", "goal_add", "goal_edit", "manager", "excel_template", "announce"}
 
 
@@ -44,6 +44,8 @@ def payload(con, conf, real_owner: bool) -> dict:
                x["active"], counts.get(x["id"], 0)] for x in teachers],
         "g": [[g["id"], g["name"], g["subject"], g["teacher_id"] or 0, g["stage_id"] or 0, g["start_date"] or "",
                g["weekdays"] or "", g["lesson_time"] or "", g["student_count"], g["stage_start"] or ""] for g in groups],
+        "ga": [[g["id"], g["name"], g["subject_ru"], g["teacher_name"] or ""]
+               for g in repo.list_groups(con, active=False)],
         "sj": [[s["code"], s["name_ru"], s["has_map"]] for s in subjects],
         "st": {s["code"]: [[x["id"], x["name_ru"], x["section_ru"] or "", x["pass_score"], x["max_score"],
                             x["exam_transition"]] for x in repo.list_stages(con, s["code"])] for s in subjects},
@@ -224,6 +226,17 @@ def _apply(con, conf, actor, real_owner, op, d, today) -> Done:
             _bad("Группа не найдена.")
         repo.archive_group(con, actor, g["id"], today)
         return Done(True, f"Группа {g['name']} в архиве. История отчётов сохранена.")
+
+    if op == "group_restore":
+        g = repo.group(con, d.get("id")) if _ints(d.get("id")) else None
+        if g is None or g["active"]:
+            _bad("Группа не найдена в архиве.")
+        if repo.group_by_name(con, g["name"]):
+            _bad(f"Уже есть рабочая группа «{g['name']}». Переименуйте её и попробуйте снова.")
+        con.execute("UPDATE groups SET active = 1 WHERE id = ?", (g["id"],))
+        repo.audit(con, actor, "group_restore", f"group:{g['id']}")
+        return Done(True, f"Группа {g['name']} снова работает. Учеников запишите заново: "
+                          "в группе → «Добавить ученика» (история прежних отчётов сохранена).")
 
     if op == "setting":
         settings, check = _settings()

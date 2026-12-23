@@ -215,6 +215,11 @@ def view(con, conf, p: Person, name: str, query, today) -> dict:
     if name == "panel":
         _need(p.admin)
         return {"ok": True, **panel.payload(con, today)}
+    if name == "group":
+        _need(p.admin)
+        g = repo.group(con, _int(query.get("g")))
+        _need(g is not None and g["active"])
+        return {"ok": True, **panel.group_detail(con, g, today)}
     if name == "students":
         _need(p.admin)
         data = manage.base_payload(con, today)

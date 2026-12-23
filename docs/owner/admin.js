@@ -573,6 +573,7 @@
     teacherSheet: function (id) { window.SBAdmin.get(function () { teacherSheet(id); }); },
     teacherIdByTg: function (tg) { var x = A && A.t.filter(function (r) { return r[1] === tg; })[0]; return x ? x[0] : null; },
     moreTab: function (box) { window.SBAdmin.get(function () { moreTab(box); }); },
+    switchRow: switchRow,
     managerSheet: function () { window.SBAdmin.get(function () { managerSheet(); }); },
     teachers: function () { return A ? A.t : []; },
     groupName: function (id) { var g = A && A.g.filter(function (x) { return x[0] === id; })[0]; return g ? g[1] : ""; },

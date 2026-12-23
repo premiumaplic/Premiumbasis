@@ -66,8 +66,9 @@ def main() -> int:
 
     def card_font():
         from bot.card import FONTS, font
-        assert (FONTS / "Nunito_900Black.ttf").exists(), "нет шрифта для карточек"
-        font(900, 40).getbbox("Oʻgʻil Жж")
+        assert (FONTS / "Inter-SemiBold.ttf").exists(), "нет шрифта для карточек"
+        for weight in (400, 500, 600, 700, 800):
+            font(weight, 40).getbbox("Oʻgʻil Жж")
 
     def excel():
         import openpyxl

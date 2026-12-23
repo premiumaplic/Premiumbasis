@@ -76,7 +76,21 @@
       pStudents: "Ученики", pInvites: "Ученики и приглашения", pStuFoot: "Ученик подключает кабинет по приглашению: его даёт учитель или вы в разделе «Ученики».",
       pRoles: "Кто что может", pROwner: "всё, включая назначение менеджера", pRManager: "всё, кроме назначения менеджера",
       pRTeacher: "свои группы: отчёты, домашние задания, ученики", pRSupport: "все группы центра", pRStudent: "только свой кабинет",
-      pStudent: "Ученик"
+      pStudent: "Ученик", pOwnerId: "Вы · Telegram ID {id}",
+      gBack: "Группы", gTeacher: "Учитель", gChange: "Сменить", gNoTeacher: "Учитель не назначен", gPickTeacher: "Учитель группы",
+      gSchedule: "Расписание", gDays: "Дни", gTime: "Время", gStart: "Начало", gSettings: "Название, предмет, этап, дни",
+      gStudents: "Ученики · {n}", gAddStudent: "Добавить ученика", gNoStudents: "В группе пока нет учеников.",
+      gReport: "отчёт недели есть", gNoReport: "нет отчёта за неделю", gCab: "кабинет", gNoConsent: "без согласия", gAllDone: "все заполнены", gLeft: "осталось {n}",
+      gHintsN: "подсказок: {n}", gStudentFoot: "Линия справа — уровень ученика за последние 8 недель по недельным отчётам.",
+      gWeek: "Отчёты недели", gExam: "Экзамен", gStage: "Неделя", gActions: "Группа",
+      gArchive: "Отправить группу в архив", gArchiveFoot: "История отчётов сохранится. Вернуть группу можно в «Группы» → «Архив групп».",
+      gMove: "Перевести в другую группу", gUnenroll: "Убрать из группы", gInvite: "Прислать приглашение в кабинет",
+      gUnenrollAsk: "Убрать {n} из группы {g}? Ученик останется в центре, история сохранится.",
+      gNew: "Новый ученик", gFromCenter: "Уже есть в центре", gFullName: "Имя и фамилия", gLang: "Язык карточки",
+      gConsent: "Родитель согласен на карточки", gAdd: "Добавить в группу", gSearch: "Поиск по имени",
+      gNobodyFree: "Все ученики центра уже в этой группе.", gArchived: "Архив групп · {n}", gRestore: "Вернуть",
+      gRestoreAsk: "Вернуть группу {n}? Учеников нужно будет записать заново.", gMoveTo: "Куда перевести",
+      gNameBad: "Нужно имя и фамилия: от 3 до 60 знаков, без цифр.", gHintsTitle: "Подсказки учителю"
     },
     uz: {}
   });
@@ -136,7 +150,11 @@
          ["teachers", "user", t("pPeople")], ["more", "sliders", t("oMore")]]
       : [["home", "home", t("oOverview")], ["teachers", "user", t("oTeachers")], ["groups", "users", t("oGroups")],
          ["stations", "map", t("oStations")]];
-    SB.tabs(document.getElementById("tabbar"), tabs, tab, function (name) { go(name); });
+    SB.tabs(document.getElementById("tabbar"), tabs, tab, function (name) {
+      if (name === tab && name === "groups" && openGid) return closeGroup();
+      openGid = null;
+      go(name);
+    });
   }
 
   function go(name, keepFilter) {
@@ -147,7 +165,7 @@
     SB.setSave(t("save"), function () {}, false);
     SB.setBack(name === "home" ? null : function () { go("home"); });
     if (name === "teachers") return full() ? peopleTab() : teachersTab();
-    if (name === "groups") return groupsTab();
+    if (name === "groups") return openGid ? groupScreen(openGid) : groupsTab();
     if (name === "stations") return stationsTab();
     if (name === "students") return studentsTab();
     if (name === "more") return SBAdmin.moreTab(screen());
@@ -400,7 +418,10 @@
       wait.remove();
       // руководство
       var lead = section(box, t("pLead"), t("pLeadFoot"));
-      lead.appendChild(personRow(tileIcon("shield", "tile-indigo"), t("pOwner"), A.owner ? t("pYou") : t("pOwnerSub"), ""));
+      var myId = SB.initData && (/(?:^|&)user=([^&]*)/.exec(SB.initData() || "") || [])[1];
+      try { myId = myId ? JSON.parse(decodeURIComponent(myId)).id : null; } catch (e) { myId = null; }
+      lead.appendChild(personRow(tileIcon("shield", "tile-indigo"), t("pOwner"),
+                                 A.owner ? (myId ? t("pOwnerId", { id: myId }) : t("pYou")) : t("pOwnerSub"), ""));
       var mgName = A.mg[0] ? A.mg[1] + (A.owner ? "" : " · " + t("pYou").toLowerCase()) : t("pNone");
       lead.appendChild(personRow(tileIcon("user", "tile-purple"), t("pManager"), mgName,
                                  A.owner && !A.mg[0] ? t("pAssign") : "", A.owner ? function () { SBAdmin.managerSheet(); } : null));
@@ -474,13 +495,324 @@
     rows.forEach(function (g) { list.appendChild(groupCard(g)); });
     box.appendChild(list);
     stagger(list);
+    if (full()) SBAdmin.get(function (A) {
+      if (tab !== "groups" || openGid || !(A.ga || []).length) return;
+      var arch = el("div", "group-list arch-link");
+      arch.appendChild(personRow(tileIcon("archive", "tile-gray"), t("gArchived", { n: A.ga.length }), "", "",
+                                 function () { archiveSheet(A); }));
+      box.appendChild(arch);
+    });
+  }
+
+  // ---------------------------------------------------------------- экран группы (руководитель)
+
+  var openGid = null, groupCache = {};
+
+  function openGroup(gid) {
+    openGid = gid;
+    SB.transition("push", function () { groupScreen(gid); });
+  }
+  function closeGroup() {
+    openGid = null;
+    SB.transition("pop", function () { go("groups", true); });
+  }
+  function ddmm(iso) { if (!iso) return ""; var p = iso.split("-"); return p[2] + "." + p[1] + "." + p[0]; }
+  var WDN = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+  function daysLine(w) { return (w || "").split(",").filter(Boolean).map(function (d) { return WDN[+d - 1]; }).join(", "); }
+
+  function loadGroup(gid, done) {
+    if (groupCache[gid]) return done(groupCache[gid]);
+    if (demo) {
+      var g = D.g.filter(function (x) { return x[G.id] === gid; })[0] || D.g[0];
+      var names = ["Азиз Каримов", "Мадина Юсупова", "Жасур Ахмедов", "Камила Рахимова", "Отабек Саидов", "Севара Олимова", "Тимур Назаров"];
+      var hist = ["--456667", "-5566778", "44433322", "66677788", "--3-4455", "77788899", "5556-566"];
+      groupCache[gid] = { id: g[G.id], name: g[G.name], sc: g[G.sc], sj: g[G.sj], stage: g[G.stage], tid: 1,
+        tn: teacherName(g[G.tIdx]), days: "1,3,5", time: "15:00", start: "2026-09-01", wkn: g[G.wkn], wkt: g[G.wkt],
+        exd: g[G.exd], n: names.length, done: 5, lvl: g[G.lvl],
+        st: names.map(function (n, i) { return [100 + i, n, i % 3 ? 1 : 0, i === 4 ? 0 : 1, i < 5 ? 1 : 0, hist[i], g[G.stage], i === 2 ? 1 : 0]; }),
+        hn: [["Жасур А.", "Уровень падает три недели подряд"]] };
+      return done(groupCache[gid]);
+    }
+    SB.apiView("group", { g: gid }).then(function (d) { groupCache[gid] = d; done(d); })
+      .catch(function () { openGid = null; SB.fail(t("apiOffline"), function () { go("groups"); }); });
+  }
+
+  function groupScreen(gid) {
+    var box = screen();
+    tab = "groups";
+    SB.setBack(closeGroup);
+    var bar = el("div", "hubbar");
+    var back = el("button", "");
+    back.type = "button";
+    back.appendChild(document.createTextNode(t("gBack")));
+    back.addEventListener("click", closeGroup);
+    bar.appendChild(back);
+    box.appendChild(bar);
+    var wait = el("div", "loading");
+    wait.appendChild(SB.spinner("big"));
+    box.appendChild(wait);
+    loadGroup(gid, function (g) {
+      if (openGid !== gid) return;
+      wait.remove();
+      SBAdmin.get(function (A) { drawGroup(box, g, A); });
+    });
+  }
+
+  function drawGroup(box, g, A) {
+    head(box, g.name, addButton(t("gSettings"), function () { SBAdmin.groupSheet(g.id); }));
+    var nav = box.querySelector(".nav-add");
+    if (nav) { nav.innerHTML = ""; nav.appendChild(SB.icon("sliders")); }
+    box.appendChild(el("p", "gd-sub", g.sj + (g.stage ? " · " + g.stage : "")));
+    // сводка: отчёты недели, неделя этапа, экзамен
+    var hero = el("div", "card gd-hero");
+    var ringBox = el("div", "gd-ring");
+    ringBox.appendChild(SB.ring(g.n ? 100 * g.done / g.n : 0, 76, 9, "ok"));
+    var num = el("div", "gd-ring-num");
+    num.appendChild(el("b", "", String(g.done)));
+    num.appendChild(el("small", "", "/ " + g.n));
+    ringBox.appendChild(num);
+    hero.appendChild(ringBox);
+    var facts = el("div", "gd-facts");
+    var fact = function (label, value, warn) {
+      var f = el("div", "gd-fact" + (warn ? " warn" : ""));
+      f.appendChild(el("small", "", label));
+      f.appendChild(el("b", "", value));
+      facts.appendChild(f);
+    };
+    fact(t("gWeek"), g.done >= g.n ? t("gAllDone") : t("gLeft", { n: g.n - g.done }), g.done < g.n);
+    if (g.wkn) fact(t("gStage"), g.wkt ? g.wkn + " из " + g.wkt : String(g.wkn));
+    var d = daysTo(g.exd);
+    if (d !== null && d >= 0) fact(t("gExam"), d === 0 ? t("oToday") : t("oInDays", { n: d }), d <= 7);
+    hero.appendChild(facts);
+    box.appendChild(hero);
+
+    // учитель
+    var tl = section(box, t("gTeacher"));
+    tl.appendChild(personRow(g.tid ? SB.avatar(g.tn, g.tid) : tileIcon("user", "tile-gray"), g.tid ? g.tn : t("gNoTeacher"),
+                             "", t("gChange"), function () { teacherPicker(g, A); }, !g.tid));
+    // расписание
+    var sl = section(box, t("gSchedule"));
+    [[t("gDays"), daysLine(g.days) || "—"], [t("gTime"), g.time || "—"], [t("gStart"), ddmm(g.start) || "—"]].forEach(function (r) {
+      sl.appendChild(personRow(el("span", "gd-nolead"), r[0], "", r[1], function () { SBAdmin.groupSheet(g.id); }));
+    });
+    // ученики — кто как
+    var stl = section(box, t("gStudents", { n: g.n }), g.st.length ? t("gStudentFoot") : null, "gd-students");
+    if (!g.st.length) stl.appendChild(el("div", "cell gd-empty", t("gNoStudents")));
+    g.st.slice().sort(function (a, b) { return a[4] - b[4] || a[1].localeCompare(b[1], "ru"); }).forEach(function (s) {
+      var b = el("button", "cell person gd-st");
+      b.type = "button";
+      b.appendChild(SB.avatar(s[1], s[0]));
+      var tx = el("span", "cell-text");
+      tx.appendChild(el("b", "", s[1]));
+      var meta = el("span", "gd-meta");
+      meta.appendChild(el("span", "gd-tag " + (s[4] ? "ok" : "todo"), s[4] ? t("gReport") : t("gNoReport")));
+      if (s[2]) meta.appendChild(el("span", "gd-tag", t("gCab")));
+      if (!s[3]) meta.appendChild(el("span", "gd-tag warn", t("gNoConsent")));
+      if (s[7]) meta.appendChild(el("span", "gd-tag warn", t("gHintsN", { n: s[7] })));
+      tx.appendChild(meta);
+      b.appendChild(tx);
+      b.appendChild(SB.sparkline(s[5] || "", 60, 26));
+      b.appendChild(SB.icon("chevron", "cell-chev"));
+      b.addEventListener("click", function () { SB.haptic("select"); studentActions(g, s, A); });
+      stl.appendChild(b);
+    });
+    var add = el("button", "cell add-cell");
+    add.type = "button";
+    add.appendChild(tileIcon("plus", "tile-blue"));
+    add.appendChild(el("span", "cell-text", t("gAddStudent")));
+    add.addEventListener("click", function () { SB.haptic("select"); addStudentSheet(g); });
+    stl.appendChild(add);
+    // подсказки учителю
+    if (g.hn && g.hn.length) {
+      var hl = section(box, t("gHintsTitle"));
+      g.hn.forEach(function (h) { hl.appendChild(personRow(tileIcon("alert", "tile-orange small"), h[0], h[1])); });
+    }
+    // архив
+    var al = section(box, t("gActions"), t("gArchiveFoot"));
+    var arch = el("button", "cell danger-cell");
+    arch.type = "button";
+    arch.appendChild(el("span", "cell-text", t("gArchive")));
+    arch.addEventListener("click", function () {
+      SB.confirm(t("aArchiveAsk", { n: g.name }), function (ok) {
+        if (!ok) return;
+        if (demo) return SB.toast(t("oDemo"), true);
+        openGid = null; groupCache = {};
+        SB.send({ v: 1, u: SB.uuid(), t: "adm", op: "group_archive", id: g.id });
+      });
+    });
+    al.appendChild(arch);
+    stagger(box);
+  }
+
+  function sendOps(list) {
+    if (demo) { SB.toast(t("oDemo"), true); return; }
+    groupCache = {};
+    SB.send({ v: 1, u: SB.uuid(), t: "os", ops: list });
+  }
+
+  function teacherPicker(g, A) {
+    SB.sheet(t("gPickTeacher"), function (body) {
+      var list = el("div", "group-list");
+      var opts = [[0, t("gNoTeacher")]].concat(A.t.filter(function (x) { return x[5]; }).map(function (x) { return [x[0], x[2]]; }));
+      opts.forEach(function (o) {
+        var b = el("button", "cell pick-cell" + (o[0] === g.tid ? " on" : ""));
+        b.type = "button";
+        b.appendChild(o[0] ? SB.avatar(o[1], o[0]) : tileIcon("user", "tile-gray"));
+        b.appendChild(el("span", "cell-text", o[1]));
+        if (o[0] === g.tid) b.appendChild(SB.icon("check", "pick-check"));
+        b.addEventListener("click", function () {
+          if (o[0] === g.tid) return SB.closeSheets();
+          if (demo) return SB.toast(t("oDemo"), true);
+          var row = A.g.filter(function (x) { return x[0] === g.id; })[0];
+          if (!row) return;
+          var data = { v: 1, u: SB.uuid(), t: "adm", op: "group_edit", id: g.id, name: row[1], weekdays: row[6],
+                       lesson_time: row[7], start_date: row[5], teacher_id: o[0] };
+          if (row[4]) data.stage_id = row[4];
+          groupCache = {};
+          SB.send(data);
+        });
+        list.appendChild(b);
+      });
+      body.appendChild(list);
+    });
+  }
+
+  function studentActions(g, s, A) {
+    SB.sheet(s[1], function (body) {
+      var info = el("div", "group-list");
+      info.appendChild(personRow(tileIcon("report", s[4] ? "tile-green" : "tile-orange"), s[4] ? t("gReport") : t("gNoReport"), s[6] || ""));
+      body.appendChild(info);
+      body.appendChild(el("div", "gd-gap"));
+      var acts = el("div", "group-list");
+      var others = A.g.filter(function (x) { return x[0] !== g.id && x[2] === g.sc; })
+        .concat(A.g.filter(function (x) { return x[0] !== g.id && x[2] !== g.sc; }));
+      if (others.length) {
+        var mv = el("label", "cell gd-select");
+        mv.appendChild(tileIcon("route", "tile-blue"));
+        mv.appendChild(el("span", "cell-text", t("gMove")));
+        var sel = el("select", "gd-sel");
+        sel.appendChild(new Option(t("gMoveTo"), ""));
+        others.forEach(function (x) { sel.appendChild(new Option(x[1], String(x[0]))); });
+        sel.addEventListener("change", function () { if (sel.value) sendOps([["move", s[0], g.id, +sel.value]]); });
+        mv.appendChild(sel);
+        acts.appendChild(mv);
+      }
+      if (!s[2]) acts.appendChild(personRow(tileIcon("send", "tile-teal"), t("gInvite"), "", "", function () { sendOps([["invite", s[0]]]); }));
+      var rm = el("button", "cell danger-cell");
+      rm.type = "button";
+      rm.appendChild(el("span", "cell-text", t("gUnenroll")));
+      rm.addEventListener("click", function () {
+        SB.confirm(t("gUnenrollAsk", { n: s[1], g: g.name }), function (ok) { if (ok) sendOps([["unenroll", s[0], g.id]]); });
+      });
+      acts.appendChild(rm);
+      body.appendChild(acts);
+    });
+  }
+
+  function addStudentSheet(g) {
+    SB.sheet(t("gAddStudent"), function (body) {
+      var mode = "new";
+      var seg = el("div", "seg2 glass-seg gd-seg");
+      var ind = el("span", "seg-ind");
+      seg.appendChild(ind);
+      var pane = el("div");
+      var bNew = el("button", "seg-btn on", t("gNew")), bOld = el("button", "seg-btn", t("gFromCenter"));
+      [bNew, bOld].forEach(function (b, i) {
+        b.type = "button";
+        b.addEventListener("click", function () {
+          mode = i ? "old" : "new";
+          bNew.classList.toggle("on", !i); bOld.classList.toggle("on", !!i);
+          ind.style.transform = "translateX(" + (i * 100) + "%)";
+          SB.haptic("select"); draw();
+        });
+        seg.appendChild(b);
+      });
+      ind.style.width = "calc((100% - 6px) / 2)";
+      body.appendChild(seg);
+      body.appendChild(pane);
+      var draw = function () {
+        pane.innerHTML = "";
+        if (mode === "new") {
+          var fg = el("div", "form-group");
+          var row = el("label", "form-row");
+          row.appendChild(el("span", "form-label", t("gFullName")));
+          var name = el("input", "form-input");
+          name.type = "text"; name.maxLength = 60; name.placeholder = "Азиз Каримов";
+          row.appendChild(name);
+          fg.appendChild(row);
+          var lrow = el("label", "form-row");
+          lrow.appendChild(el("span", "form-label", t("gLang")));
+          var lang = el("select", "form-input form-select");
+          lang.appendChild(new Option("Русский", "ru")); lang.appendChild(new Option("Oʻzbekcha", "uz"));
+          lrow.appendChild(lang);
+          fg.appendChild(lrow);
+          var sw = SBAdmin.switchRow(t("gConsent"), true);
+          fg.appendChild(sw);
+          pane.appendChild(fg);
+          var go2 = el("button", "btn", t("gAdd"));
+          go2.type = "button";
+          go2.addEventListener("click", function () {
+            var v = name.value.trim().replace(/\s+/g, " ");
+            if (v.length < 3 || v.length > 60 || /\d/.test(v) || v.indexOf(" ") < 0) return SB.toast(t("gNameBad"), true);
+            sendOps([["add", v, lang.value, sw.value ? 1 : 0, g.id]]);
+          });
+          pane.appendChild(go2);
+          setTimeout(function () { try { name.focus(); } catch (e) { /* ничего */ } }, 350);
+          return;
+        }
+        var search = el("input", "search-field");
+        search.type = "search"; search.placeholder = t("gSearch");
+        pane.appendChild(search);
+        var list = el("div", "group-list gd-pick");
+        pane.appendChild(list);
+        var fill = function (all) {
+          var mine = {};
+          g.st.forEach(function (s) { mine[s[0]] = 1; });
+          var q = search.value.trim().toLowerCase();
+          list.innerHTML = "";
+          var free = all.filter(function (s) { return !mine[s[0]] && (!q || s[1].toLowerCase().indexOf(q) >= 0); });
+          if (!free.length) list.appendChild(el("div", "cell gd-empty", t("gNobodyFree")));
+          free.slice(0, 80).forEach(function (s) {
+            var groups = (s[5] || []).length;
+            list.appendChild(personRow(SB.avatar(s[1], s[0]), s[1], groups ? t("uGroupsN", { n: groups }) : t("uNoGroups"), "",
+                                       function () { sendOps([["enroll", s[0], g.id]]); }));
+          });
+        };
+        var withData = function (data) { fill((data && data.s) || []); search.addEventListener("input", function () { fill(data.s || []); }); };
+        if (studentsData) withData(studentsData);
+        else if (demo) withData(SBStudents.demo());
+        else SB.apiView("students").then(function (data) { studentsData = data; withData(data); });
+      };
+      draw();
+    });
+  }
+
+  function archiveSheet(A) {
+    SB.sheet(t("gArchived", { n: A.ga.length }), function (body) {
+      var list = el("div", "group-list");
+      A.ga.forEach(function (x) {
+        var r = personRow(tileIcon("archive", "tile-gray"), x[1], x[2] + (x[3] ? " · " + x[3] : ""), "");
+        var b = el("button", "small-btn", t("gRestore"));
+        b.type = "button";
+        b.addEventListener("click", function () {
+          SB.confirm(t("gRestoreAsk", { n: x[1] }), function (ok) {
+            if (!ok) return;
+            if (demo) return SB.toast(t("oDemo"), true);
+            SB.send({ v: 1, u: SB.uuid(), t: "adm", op: "group_restore", id: x[0] });
+          });
+        });
+        r.appendChild(b);
+        list.appendChild(r);
+      });
+      body.appendChild(list);
+    });
   }
 
   function groupCard(g) {
     var c = el("div", "gcard");
     if (full()) {
       c.classList.add("tappable");
-      c.addEventListener("click", function () { SB.haptic("select"); SBAdmin.groupSheet(g[G.id]); });
+      c.addEventListener("click", function () { SB.haptic("select"); openGroup(g[G.id]); });
     }
     var top = el("div", "gtop");
     var name = el("div", "grow");
@@ -555,8 +887,9 @@
     SB.demoMode = isDemo;
     if (again) {                        // после сохранения — свежие данные на том же экране
       studentsData = null;
+      groupCache = {};
       SBAdmin.reset();
-      return go(tab);
+      return go(tab, true);
     }
     if (!SB.api()) SB.splash(D.center || t("oTitle"));
     var startTab = (/[?&]tab=(\w+)/.exec(location.search) || [])[1];

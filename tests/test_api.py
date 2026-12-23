@@ -11,7 +11,7 @@ import uuid
 from aiogram import Bot
 from aiohttp.test_utils import TestClient, TestServer
 
-from bot import homework, repo, webapi
+from bot import homework, reports, repo, webapi
 from bot import config as cfg
 from tests.conftest import ACTOR, OWNER, FakeSession, make_group, make_teacher
 
@@ -189,6 +189,44 @@ def test_student_and_owner_actions_through_api(con):
     assert repo.student(con, sids[1])["full_name"] == "Азиз Каримов-Младший"
 
 
+def test_group_screen_and_archive_restore(con):
+    """Экран группы у руководителя: учитель, ученики и как у них дела; архив групп и возврат."""
+    tid, g, other, sids = setup(con)
+    week = reports.week_start(TODAY)
+    con.execute("INSERT INTO weekly_reports (student_id, group_id, week_start, created_by) VALUES (?, ?, ?, ?)",
+                (sids[0], g, week.isoformat(), TEACHER_TG))
+
+    async def scenario(call):
+        st, out, _ = await call("GET", f"/api/view/group?g={g}", TEACHER_TG)
+        assert st == 403                                          # учителю — нет, только руководителю
+        st, out, _ = await call("GET", f"/api/view/group?g={g}", OWNER)
+        assert st == 200 and out["name"] == "10-А" and out["tn"] == "Дилноза Каримова" and out["n"] == 2
+        assert out["done"] == 1
+        rows = {r[1]: r for r in out["st"]}
+        assert rows["Мадина Юсупова"][2] == 1 and rows["Мадина Юсупова"][4] == 1      # кабинет, отчёт недели
+        assert rows["Азиз Каримов"][4] == 0 and len(rows["Азиз Каримов"][5]) == 8
+        # убрать и добавить ученика прямо из экрана группы
+        st, out, _ = await call("POST", "/api/send", OWNER, body("os", ops=[["unenroll", sids[1], g]]))
+        assert out["ok"]
+        st, out, _ = await call("POST", "/api/send", OWNER, body("os", ops=[["add", "Лола Турсунова", "uz", 1, g]]))
+        assert out["ok"]
+        st, out, _ = await call("GET", f"/api/view/group?g={g}", OWNER)
+        assert sorted(r[1] for r in out["st"]) == ["Лола Турсунова", "Мадина Юсупова"]
+        # в архив и обратно
+        st, out, _ = await call("POST", "/api/send", OWNER, body("adm", op="group_archive", id=other))
+        assert out["ok"]
+        st, out, _ = await call("GET", "/api/view/admin", OWNER)
+        assert [x[1] for x in out["ga"]] == ["11-Б"]
+        st, out, _ = await call("GET", f"/api/view/group?g={other}", OWNER)
+        assert st != 200
+        st, out, _ = await call("POST", "/api/send", OWNER, body("adm", op="group_restore", id=other))
+        assert out["ok"] and "снова работает" in out["text"]
+        assert repo.group(con, other)["active"] == 1
+        st, out, _ = await call("POST", "/api/send", OWNER, body("adm", op="group_restore", id=other))
+        assert not out["ok"]                                       # уже работает
+    run(con, scenario)
+
+
 def test_admin_settings_in_app(con):
     tid, g, other, sids = setup(con)
     repo.set_manager(con, OWNER, MANAGER_TG, "Сабина")
@@ -322,23 +360,31 @@ def test_open_message_is_single_and_follows_new_address(chat, con):
 
 # ================================================================ туннель (без сети: поддельный cloudflared)
 
-def test_tunnel_reads_address_and_stops(tmp_path, monkeypatch):
-    import os
+def _fake_cloudflared(tmp_path, monkeypatch, lines):
     import stat
+    tools = tmp_path / "tools"
+    tools.mkdir(exist_ok=True)
+    fake = tools / "cloudflared"
+    fake.write_text("#!/bin/sh\n" + "".join(f"echo '{x}'\n" for x in lines) + "sleep 30\n")
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("SB_ROOT", str(tmp_path))
+    from bot import tunnel
+    monkeypatch.setattr(tunnel, "DNS_PAUSE", 0)
+    return tunnel
+
+
+ADDR = ["INF Requesting new quick Tunnel on trycloudflare.com...", "INF |  https://quiet-river-bank.trycloudflare.com  |"]
+REG = "INF Registered tunnel connection connIndex=0 location=fra08 protocol=quic"
+
+
+def test_tunnel_reads_address_and_stops(tmp_path, monkeypatch):
     import sys
     if sys.platform == "win32":
         return
-    from bot import tunnel
-    tools = tmp_path / "tools"
-    tools.mkdir()
-    fake = tools / "cloudflared"
-    fake.write_text("#!/bin/sh\necho 'INF Requesting new quick Tunnel on trycloudflare.com...'\n"
-                    "echo 'INF |  https://quiet-river-bank.trycloudflare.com  |'\nsleep 30\n")
-    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
-    monkeypatch.setenv("SB_ROOT", str(tmp_path))
+    tunnel = _fake_cloudflared(tmp_path, monkeypatch, ADDR + [REG])
 
     async def ready(self):
-        return True
+        return True, ""
     monkeypatch.setattr(tunnel.Tunnel, "_wait_ready", ready)
 
     async def main():
@@ -348,7 +394,60 @@ def test_tunnel_reads_address_and_stops(tmp_path, monkeypatch):
         await t.stop()
         assert not t.alive()
     asyncio.run(main())
-    assert not any(p.name.startswith(".cloudflared") for p in tmp_path.iterdir()) or os.name
+    log = (tmp_path / "data" / "cloudflared.log").read_text(encoding="utf-8")
+    assert "Registered tunnel connection" in log and "quiet-river-bank" in log     # вывод cloudflared — в файле
+
+
+def test_tunnel_waits_for_connection_and_accepts_public_dns(tmp_path, monkeypatch):
+    """Без «Registered» адрес не принимается; если компьютер сам не открыл адрес, но публичный DNS его знает — принимается."""
+    import sys
+    if sys.platform == "win32":
+        return
+    tunnel = _fake_cloudflared(tmp_path, monkeypatch, ADDR)
+    monkeypatch.setattr(tunnel, "REGISTER_TIMEOUT", 1)
+    asked = []
+
+    async def ready(self):
+        asked.append(1)
+        return False, "Cannot connect to host"
+    monkeypatch.setattr(tunnel.Tunnel, "_wait_ready", ready)
+
+    async def nobody(host):
+        return []
+    monkeypatch.setattr(tunnel, "public_ips", nobody)
+
+    async def main():
+        t = tunnel.Tunnel(8787)
+        assert await t.start() is None and "не подключился" in t.why and not t.alive()
+        assert not asked                                   # DNS не спрашивали до подключения
+    asyncio.run(main())
+
+    tunnel = _fake_cloudflared(tmp_path, monkeypatch, ADDR + [REG])
+
+    async def main2():
+        t = tunnel.Tunnel(8787)
+        assert await t.start() is None and "не отвечает" in t.why      # публичный DNS тоже не знает — не принят
+
+        async def known(host):
+            return ["104.16.1.1"]
+        monkeypatch.setattr(tunnel, "public_ips", known)
+        t = tunnel.Tunnel(8787)
+        assert await t.start() == "https://quiet-river-bank.trycloudflare.com"
+        await t.stop()
+    asyncio.run(main2())
+
+
+def test_pinned_resolver_only_for_tunnel_host():
+    from bot import tunnel
+
+    async def main():
+        r = tunnel._Pinned("a-b.trycloudflare.com", ["104.16.1.1"])
+        res = await r.resolve("a-b.trycloudflare.com", 443)
+        assert res[0]["host"] == "104.16.1.1" and res[0]["port"] == 443
+        res = await r.resolve("127.0.0.1", 80)
+        assert res[0]["host"] == "127.0.0.1"
+        await r.close()
+    asyncio.run(main())
 
 
 def test_app_url_for_menu_button():
