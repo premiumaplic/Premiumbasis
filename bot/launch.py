@@ -136,6 +136,7 @@ async def run_api(bot, con, conf, notify_owner) -> None:
         return
     tunnel = None
     warned = False
+    fails = 0                     # неудачи подряд: пауза растёт до 10 минут (Cloudflare не любит частых запросов)
     try:
         while True:
             if conf.api_public_url:
@@ -159,7 +160,10 @@ async def run_api(bot, con, conf, notify_owner) -> None:
                         await notify_owner("✅ Связь приложения с ботом снова работает. Нажмите /start — "
                                            "запасные кнопки исчезнут, приложение снова не будет закрываться.")
                 warned = False
-            elif not warned:
+                fails = 0
+            else:
+                fails += 1
+            if not url and not warned:
                 warned = True
                 conf.api_url = conf.app_url = None
                 await set_menu(bot, conf)
@@ -169,12 +173,12 @@ async def run_api(bot, con, conf, notify_owner) -> None:
                             "новая версия update.bat скачает cloudflared (программа Cloudflare, в Windows не устанавливается).")
                 else:
                     why = getattr(tunnel, "why", "") if tunnel is not None else ""
-                    hint = ((f"Причина: {why}. " if why else "") + "Бот пробует снова каждую минуту; подробности — "
+                    hint = ((f"Причина: {why}. " if why else "") + "Бот пробует снова: сначала каждую минуту, потом реже (до 10 минут); подробности — "
                             "в файле data\\cloudflared.log в папке бота.")
                 await notify_owner("⚠️ Связь приложения с ботом (туннель Cloudflare) не запустилась. Пока работает "
                                    "запасной режим: нажмите /start — под строкой ввода будет кнопка «Зайти в "
                                    "мини-приложение»; приложение будет закрываться после сохранения. " + hint)
-            await asyncio.sleep(60)
+            await asyncio.sleep(60 if fails <= 1 else min(600, 60 * 2 ** (fails - 1)))
     finally:
         if tunnel is not None:
             await tunnel.stop()
